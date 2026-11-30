@@ -1,0 +1,10 @@
+open "moe.bilisound.app.dev" "bilisound:///detail/${PLAYLIST_ID}" --platform android
+wait "label=\"查看详情\"" 15000
+press "label=\"更多操作\""
+wait text "调整顺序" 15000
+press "label=\"调整顺序\""
+wait "label=\"完成\"" 15000
+wait absent "editable=true" 15000
+wait text "的顺序" 15000
+screenshot "${SCREENSHOT}"
+press "label=\"完成\""

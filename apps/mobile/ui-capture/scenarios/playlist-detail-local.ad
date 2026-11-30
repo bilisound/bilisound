@@ -1,0 +1,5 @@
+open "moe.bilisound.app.dev" "bilisound:///detail/${PLAYLIST_ID}" --platform android
+wait "label=\"查看详情\"" 15000
+wait "label=\"更多操作\""
+wait "editable=true" 15000
+screenshot "${SCREENSHOT}"
