@@ -38,6 +38,7 @@ interface PlaylistReorderListProps {
 }
 
 interface Drag {
+  touchId: number;
   from: number;
   viewportTop: number;
   grabOffset: number;
@@ -191,23 +192,30 @@ export function PlaylistReorderList({
     ),
   );
 
+  function finishDrag(canceled: boolean) {
+    "worklet";
+    const drag = activeDrag.value;
+    candidate.value = null;
+    if (!drag) return;
+    const to = canceled ? drag.from : dropIndex.value;
+    activeDrag.value = null;
+    scheduleOnRN(dropTrack, drag.from, to);
+  }
+
   const pan = usePanGesture({
     enabled: !disabled,
-    maxPointers: 1,
     activateAfterLongPress: 180,
     activeCursor: "grabbing",
     shouldCancelWhenOutside: false,
-    onBegin: ({ absoluteX, absoluteY, handlerTag }) => {
+    onTouchesDown: ({ changedTouches, numberOfTouches }) => {
       "worklet";
-      candidate.value = null;
+      if (candidate.value || numberOfTouches !== 1) return;
+      const touch = changedTouches[0];
       const bounds = measure(viewport);
-      if (!bounds) {
-        GestureStateManager.fail(handlerTag);
-        return;
-      }
-      const x = absoluteX - bounds.pageX;
+      if (!touch || !bounds) return;
+      const x = touch.absoluteX - bounds.pageX;
       const distanceFromEnd = IS_RTL ? x : bounds.width - x;
-      const y = absoluteY - bounds.pageY;
+      const y = touch.absoluteY - bounds.pageY;
       const rowY = y + scrollOffset.value - headerHeight;
       const from = Math.floor(rowY / ROW_HEIGHT);
       const grabOffset = rowY - from * ROW_HEIGHT;
@@ -218,28 +226,54 @@ export function PlaylistReorderList({
         from >= count ||
         Math.abs(grabOffset - ROW_HEIGHT / 2) > HANDLE_SIZE / 2
       ) {
-        GestureStateManager.fail(handlerTag);
         return;
       }
-      candidate.value = { from, viewportTop: bounds.pageY, grabOffset };
+      candidate.value = { touchId: touch.id, from, viewportTop: bounds.pageY, grabOffset };
       pointerY.value = y;
+    },
+    onBegin: ({ handlerTag }) => {
+      "worklet";
+      if (!candidate.value) GestureStateManager.fail(handlerTag);
     },
     onActivate: () => {
       "worklet";
-      if (!candidate.value) return;
-      activeDrag.value = candidate.value;
-      scheduleOnRN(liftTrack, candidate.value.from);
+      const drag = candidate.value;
+      if (!drag) return;
+      activeDrag.value = drag;
+      scheduleOnRN(liftTrack, drag.from);
     },
-    onUpdate: ({ absoluteY }) => {
+    onTouchesMove: ({ changedTouches }) => {
       "worklet";
-      if (activeDrag.value) pointerY.value = absoluteY - activeDrag.value.viewportTop;
+      const drag = candidate.value;
+      if (!drag) return;
+      const touch = changedTouches.find(touch => touch.id === drag.touchId);
+      if (touch) pointerY.value = touch.absoluteY - drag.viewportTop;
+    },
+    onTouchesUp: ({ changedTouches, handlerTag }) => {
+      "worklet";
+      const drag = candidate.value;
+      if (!drag || !changedTouches.some(touch => touch.id === drag.touchId)) return;
+      if (activeDrag.value) {
+        // Deactivating also finalizes the recognizer, so consume this drop first.
+        finishDrag(false);
+        GestureStateManager.deactivate(handlerTag);
+      } else {
+        candidate.value = null;
+        GestureStateManager.fail(handlerTag);
+      }
+    },
+    onTouchesCancel: ({ changedTouches }) => {
+      "worklet";
+      const drag = candidate.value;
+      if (drag && changedTouches.some(touch => touch.id === drag.touchId)) finishDrag(true);
     },
     onDeactivate: ({ canceled }) => {
       "worklet";
-      const drag = activeDrag.value;
-      if (!drag) return;
-      scheduleOnRN(dropTrack, drag.from, canceled ? drag.from : dropIndex.value);
-      activeDrag.value = null;
+      finishDrag(canceled);
+    },
+    onFinalize: () => {
+      "worklet";
+      candidate.value = null;
     },
   });
 
