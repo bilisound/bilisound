@@ -3,7 +3,7 @@
 // （claude-code → .claude/skills/；其余 → .agents/skills/）。
 //
 // 真实来源：
-//   - 外部 skill：本文件下方 EXTERNAL_SKILLS 显式声明
+//   - 外部 skill：根 package.json 的 `skills` 字段（见 agent-doc/skills.md）
 //   - 本地 skill：agent-doc/skills/<name>/SKILL.md
 // 安装产物（.claude/skills、.agents/skills、skills-lock.json）均被 gitignore。
 
@@ -24,9 +24,9 @@ mkdirSync(join(repoRoot, ".claude", "skills"), { recursive: true });
 // 覆盖的 agent。换工具时改这里即可。
 const AGENTS = ["claude-code", "opencode", "codex", "gemini-cli"];
 
-// 外部来源的 skill：[仓库, 仓库内的 skill 名]。"*" = 安装该仓库的全部 skill。
-// expo/skills 用 "*" 拉取官方整套 Expo skill（等价于其 Claude Code 的 `expo` 捆绑插件）。
-const EXTERNAL_SKILLS = [["expo/skills", "*"]];
+// `skills experimental_sync` 的采纳范围：根项目自己的 `skills` 声明（"."）和内部包
+// 内置的 skill。第三方依赖即便带了 SKILL.md 也不会被安装（供应链安全）。
+const SYNC_INCLUDE = [".", "@bilisound/*"];
 
 const LOCAL_SKILLS_DIR = join(repoRoot, "agent-doc", "skills");
 
@@ -61,15 +61,12 @@ function hasLocalSkills() {
   );
 }
 
-// 1) 外部 github skill
-for (const [source, skill] of EXTERNAL_SKILLS) {
-  run("skills", ["add", source, "--skill", skill, "--agent", ...AGENTS, "--yes"]);
-}
-
-// 2) 本地 skill（agent-doc/skills/）
+// 1) 本地 skill（agent-doc/skills/）。本地路径不在 `skills` 字段的语法内，走 add。
 if (hasLocalSkills()) {
   run("skills", ["add", "./agent-doc/skills", "--agent", ...AGENTS, "--yes"]);
 }
 
-// 3) npm 包内置 skill（配置见 skills-npm.config.ts，含 @bilisound/* 白名单）
-run("skills-npm", ["--yes"]);
+// 2) 根 package.json 的 `skills` 字段（外部来源）与依赖内置 skill。
+const syncArgs = ["experimental_sync", "--recursive", "--agent", ...AGENTS, "--yes"];
+for (const include of SYNC_INCLUDE) syncArgs.push("--include", include);
+run("skills", syncArgs);
