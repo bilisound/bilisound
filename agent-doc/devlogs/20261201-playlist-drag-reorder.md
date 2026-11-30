@@ -132,6 +132,26 @@ Web 端（`apps/mobile/storage/sqlite/playlist.web.ts:129`）在同一个 Indexe
 
 新增 `pnpm -C apps/mobile run agent:android:capture -- --label <before|after> --local-id <id> --cloud-id <id>`。它通过 `agent-device replay` 依次执行 `apps/mobile/ui-capture/scenarios/*.ad`，用深链 `bilisound:///detail/<id>` 打开详情页，截图写到 `.temp/ui-capture/<label>/<场景>.png`。用法登记在 `AGENTS.md` 和 `agent-doc/mobile-debugging.md`。目前场景列表写死在脚本里，`after` 比 `before` 多拍一张排序模式。
 
+### 6. 拖动只跟随第一根手指
+
+QA 发现，按第 3 节的 `maxPointers: 1`，拖动中第二根手指触屏会让手势被取消，曲目回到原位。后续提交去掉了 `maxPointers`。没有直接改用 Pan 的坐标，因为 iOS 上 Pan 多指时 `absoluteX/Y` 是所有触点的中心，悬浮行会跳到两指中点。现在的做法是按触点 ID 只跟随抓住把手的那根手指：把手判定移到 `onTouchesDown`，只在屏幕上只有一个触点时记录候选和 `touchId`，`onBegin` 没有候选就让手势失败。`onTouchesMove` 只读取这个 ID 的触点。这根手指在 `onTouchesUp` 抬起时，先按预览位置落下，再 `GestureStateManager.deactivate`；`finishDrag` 会先清掉 `activeDrag`，所以 `onDeactivate` 不会再落一次。真正的取消（`onTouchesCancel` 或 `onDeactivate` 的 `canceled`）仍然回到原位。
+
+文件引用：`apps/mobile/components/playlist-detail/playlist-reorder-list.tsx:195`
+
+```tsx
+function finishDrag(canceled: boolean) {
+  "worklet";
+  const drag = activeDrag.value;
+  candidate.value = null;
+  if (!drag) return;
+  const to = canceled ? drag.from : dropIndex.value;
+  activeDrag.value = null;
+  scheduleOnRN(dropTrack, drag.from, to);
+}
+```
+
+这依赖 `onTouchesDown` 先于 `onBegin` 触发。Android 真机上已实测。iOS 上读了 RNGH 3.3.0 源码确认顺序：`RNPanHandler.m` 的 `interactionsBegan` 先调用 pointer tracker 的 `touchesBegan`，它在 `RNGestureHandlerPointerTracker.mm` 里同步发出触点事件，之后才 `triggerAction` 进入 BEGAN。iOS 真机没有实测。
+
 ## 验证
 
 ```bash
@@ -156,7 +176,7 @@ pnpm -C apps/mobile exec expo export --platform android --clear --output-dir ../
 
 - 改前 / 改后截图用上面的脚本拍摄：本地详情、本地菜单、云端菜单、排序模式，另加一张横屏排序。
 - 由独立 QA worker 录屏，共 16 段，覆盖六个流程：主流程，长列表上下自动滚动与落点，系统返回 / 页内返回放弃修改，过滤与批量管理切换，入口门槛（云端、1 首、2 首），杀进程重开后顺序保持。全部通过。
-- 已知轻微问题：拖动过程中第二根手指触屏，会因为 `maxPointers: 1` 取消本次拖动，曲目回到原位，不会落错位置。
+- QA 发现拖动中第二根手指触屏会取消拖动，由第 6 节修复。修复后实现 worker 用 ADB 和 scrcpy 发送两个独立触点，在真机复测：第二指轻触、按住、单独移动时拖动都继续；第一指先抬起时按预览位置落下；注入 `ACTION_CANCEL` 时回到原位；长按激活前第一指抬起，第二指不会接管。单指拖动、自动滚动、非把手区域滚动没有回归。修复后 jest、ESLint、tsc、Android 导出和 `git diff --check` 均重新通过。
 
 未执行：iOS 真机，包括 iOS 侧滑返回与 `usePreventRemove` 的配合；当前队列属于本歌单时解除队列归属的分支（为了不替换设备上的播放队列）；真机上保存失败的故障注入（数据库层拒绝写入有单元测试覆盖）。
 
@@ -165,4 +185,5 @@ pnpm -C apps/mobile exec expo export --platform android --clear --output-dir ../
 ```txt
 3f91592d chore(mobile): add android playlist detail capture script
 0fa2a778 feat(mobile): support drag reordering in local playlist detail
+5d740a4a fix(mobile): keep playlist drag on the first touch
 ```
