@@ -2,6 +2,7 @@ import { eq, count as countFunc, sql, isNull, or } from "drizzle-orm";
 import omit from "lodash/omit";
 
 import { playlistDetail, PlaylistDetailInsert, PlaylistMeta, playlistMeta, PlaylistMetaInsert } from "./schema";
+import { getOrderedPlaylistDetails } from "./playlist-order";
 
 import { db } from "~/storage/sqlite/main";
 
@@ -67,7 +68,7 @@ export async function insertPlaylistMeta(meta: PlaylistMetaInsert) {
  * @param playlistId
  */
 export async function getPlaylistDetail(playlistId: number) {
-  return db.select().from(playlistDetail).where(eq(playlistDetail.playlistId, playlistId));
+  return db.select().from(playlistDetail).where(eq(playlistDetail.playlistId, playlistId)).orderBy(playlistDetail.id);
 }
 
 /**
@@ -126,13 +127,36 @@ export function replacePlaylistDetail(playlistId: number, playlist: PlaylistDeta
   });
 }
 
+export function reorderPlaylistDetail(playlistId: number, orderedTrackIds: readonly number[]) {
+  db.transaction(
+    tx => {
+      const meta = tx
+        .select({ source: playlistMeta.source })
+        .from(playlistMeta)
+        .where(eq(playlistMeta.id, playlistId))
+        .get();
+      if (!meta || (meta.source && JSON.parse(meta.source))) {
+        throw new Error("Only local playlists can be reordered");
+      }
+
+      const tracks = tx.select().from(playlistDetail).where(eq(playlistDetail.playlistId, playlistId)).all();
+      const orderedTracks = getOrderedPlaylistDetails(tracks, orderedTrackIds);
+      tx.delete(playlistDetail).where(eq(playlistDetail.playlistId, playlistId)).run();
+      for (const track of orderedTracks) {
+        tx.insert(playlistDetail).values(omit(track, "id")).run();
+      }
+    },
+    { behavior: "immediate" },
+  );
+}
+
 /**
  * 导出播放列表
  * @param id
  */
 export async function exportPlaylist(id: number) {
   const meta = await db.select().from(playlistMeta).where(eq(playlistMeta.id, id));
-  const detail = await db.select().from(playlistDetail).where(eq(playlistDetail.playlistId, id));
+  const detail = await getPlaylistDetail(id);
   return {
     meta,
     detail,
@@ -146,7 +170,7 @@ export async function exportPlaylist(id: number) {
  */
 export async function exportAllPlaylist() {
   const meta = await db.select().from(playlistMeta);
-  const detail = await db.select().from(playlistDetail);
+  const detail = await db.select().from(playlistDetail).orderBy(playlistDetail.id);
   return {
     meta,
     detail,
@@ -179,7 +203,8 @@ export async function clonePlaylist(playlistId: number) {
       sql`INSERT INTO playlist_detail (playlist_id, author, bvid, duration, episode, title, img_url, extended_data)
                 SELECT ${newPlaylistId}, author, bvid, duration, episode, title, img_url, extended_data
                 FROM playlist_detail
-                WHERE playlist_id = ${playlistId}`,
+                WHERE playlist_id = ${playlistId}
+                ORDER BY id`,
     );
 
     // 更新新播放列表的 amount

@@ -1,13 +1,15 @@
 import { Icon } from "~/components/icon";
 import { FlashList } from "@shopify/flash-list";
-import { useQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { router, useIsFocused, useLocalSearchParams, usePreventRemove } from "expo-router";
 import React, { useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Keyboard, Platform, StyleSheet, View } from "react-native";
+import Toast from "react-native-toast-message";
 import { DualScrollView } from "~/components/dual-scroll-view";
 import { Layout, LayoutButton } from "~/components/layout";
 import { Header } from "~/components/playlist-detail/Header";
 import { LongPressActions } from "~/components/playlist-detail/LongPressActions";
+import { PlaylistReorderList } from "~/components/playlist-detail/playlist-reorder-list";
 import { SongItem } from "~/components/song-item";
 import {
   AlertDialog,
@@ -22,18 +24,27 @@ import { useRawThemeValues } from "~/components/ui/gluestack-ui-provider/theme";
 import { Heading } from "~/components/ui/heading";
 import { TextField, TextFieldAction } from "~/components/ui-next";
 import { Text } from "~/components/ui/text";
-import { usePlaylistPlayer } from "~/features/playback";
+import { getQueueOwnerPlaylistId, usePlaylistPlayer } from "~/features/playback";
 import { useConfirm } from "~/hooks/useConfirm";
 import { useTabSafeAreaInsets } from "~/hooks/useTabSafeAreaInsets";
 import { useWindowSize } from "~/hooks/useWindowSize";
 import {
   getPlaylistDetail,
   getPlaylistMeta,
+  reorderPlaylistDetail,
   usePlaylistEditor,
   usePlaylistSearch,
   type Playlist,
   type PlaylistTrack,
 } from "~/features/playlist";
+import { usePlaylistOnQueue } from "~/storage/playlist";
+import log from "~/utils/logger";
+
+interface ReorderDraft {
+  playlistId: number;
+  originalTracks: PlaylistTrack[];
+  tracks: PlaylistTrack[];
+}
 
 function extractAndProcessImgUrls(playlistDetails: PlaylistTrack[]) {
   const imgUrls = playlistDetails.map(detail => detail.imgUrl);
@@ -44,6 +55,10 @@ export default function Page() {
   const tabSafeAreaEdgeInsets = useTabSafeAreaInsets();
   const { colorValue } = useRawThemeValues();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const isFocused = useIsFocused();
+  const playlistId = Number(id);
+  const queryClient = useQueryClient();
+  const [, setPlaylistOnQueue] = usePlaylistOnQueue();
 
   const { data: metaRaw, refetch: metaRefetch } = useQuery({
     queryKey: [`playlist_meta_${id}`],
@@ -110,9 +125,61 @@ export default function Page() {
   });
   const editingHeight = 56;
 
-  // 返回时先关闭编辑模式
-  usePreventRemove(Platform.OS !== "ios" && editing, () => {
-    exitEditMode();
+  const [reorderDraft, setReorderDraft] = useState<ReorderDraft | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const draft = !isEditLocked && reorderDraft?.playlistId === playlistId ? reorderDraft : null;
+  const orderChanged = draft?.tracks.some((track, index) => track.id !== draft.originalTracks[index].id);
+
+  const saveOrder = useMutation({
+    mutationFn: ({ playlistId, orderedIds }: { playlistId: number; orderedIds: number[] }) =>
+      reorderPlaylistDetail(playlistId, orderedIds),
+    onSuccess: async (_, { playlistId }) => {
+      if (getQueueOwnerPlaylistId() === playlistId) {
+        setPlaylistOnQueue(undefined);
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [`playlist_detail_${playlistId}`] }),
+        queryClient.invalidateQueries({ queryKey: [`playlist_meta_${playlistId}`] }),
+        queryClient.invalidateQueries({ queryKey: ["playlist_meta"] }),
+        queryClient.invalidateQueries({ queryKey: ["playlist_meta_apply"] }),
+      ]);
+      setReorderDraft(current => (current?.playlistId === playlistId ? null : current));
+    },
+    onError: error => {
+      Toast.show({ type: "error", text1: "保存顺序失败", text2: "请重新进入排序模式后重试" });
+      log.error("保存曲目顺序失败：" + error);
+    },
+  });
+
+  function finishReorder() {
+    if (!draft || saveOrder.isPending || dragging) return;
+    if (!orderChanged) {
+      setReorderDraft(null);
+      return;
+    }
+    saveOrder.mutate({ playlistId, orderedIds: draft.tracks.map(track => track.id) });
+  }
+
+  function discardReorder() {
+    if (saveOrder.isPending) return;
+    if (modalVisible) {
+      handleClose(false);
+      return;
+    }
+    if (!orderChanged) {
+      setReorderDraft(null);
+      return;
+    }
+    showConfirmDialog({
+      title: "放弃顺序修改？",
+      description: "未保存的顺序修改将被丢弃。",
+      onConfirm: async () => setReorderDraft(null),
+    });
+  }
+
+  usePreventRemove(!!draft || (Platform.OS !== "ios" && editing), () => {
+    if (draft) discardReorder();
+    else exitEditMode();
   });
 
   const isDeleteButtonIcon = useWindowSize().width < 768;
@@ -155,12 +222,32 @@ export default function Page() {
     </View>
   );
 
+  const images = playlistDetail ? extractAndProcessImgUrls(playlistDetail) : [];
+  const compactHeader = loaded && (
+    <Header
+      className="flex sm:hidden px-4 pb-4"
+      meta={meta}
+      detail={playlistDetail}
+      images={images}
+      showPlayButton={playlistDetail.length > 0}
+      onPlay={() => handlePlay()}
+    />
+  );
+
   return (
     <Layout
       title={"查看详情"}
-      leftAccessories={"BACK_BUTTON"}
+      leftAccessories="BACK_BUTTON"
+      onBack={draft && isFocused ? discardReorder : undefined}
       rightAccessories={
-        editing ? (
+        draft ? (
+          <LayoutButton
+            iconName="fa6-solid:check"
+            aria-label="完成"
+            disabled={dragging || saveOrder.isPending}
+            onPress={finishReorder}
+          />
+        ) : editing ? (
           <LayoutButton iconName={"fa6-solid:check"} aria-label={"完成"} onPress={exitEditMode} />
         ) : (
           <LayoutButton
@@ -182,7 +269,7 @@ export default function Page() {
             <Header
               meta={meta}
               detail={playlistDetail}
-              images={extractAndProcessImgUrls(playlistDetail)}
+              images={images}
               showPlayButton={playlistDetail.length > 0}
               onPlay={() => handlePlay()}
             />
@@ -190,48 +277,51 @@ export default function Page() {
           headerContainerStyle={{
             paddingBottom: tabSafeAreaEdgeInsets.bottom + 16,
           }}
-          list={({ contentContainerStyle }) => (
-            <FlashList
-              contentContainerStyle={{
-                ...contentContainerStyle,
-                paddingBottom: tabSafeAreaEdgeInsets.bottom + (editing ? editingHeight : 0),
-              }}
-              scrollIndicatorInsets={{
-                bottom: Number.MIN_VALUE,
-              }}
-              data={filteredPlaylistDetail}
-              extraData={[editing, selected.size, searchQuery]}
-              renderItem={({ item, index }) => (
-                <SongItem
-                  data={item}
-                  index={item.originalIndex + 1}
-                  onRequestPlay={() => handlePlay(index)}
-                  onToggle={() => toggle(index)}
-                  onLongPress={() => handleLongPress(index)}
-                  isChecking={editing}
-                  isChecked={selected.has(index)}
-                />
-              )}
-              ListHeaderComponent={
-                <View>
-                  <Header
-                    className={"flex sm:hidden px-4 pb-4"}
-                    meta={meta}
-                    detail={playlistDetail}
-                    images={extractAndProcessImgUrls(playlistDetail || [])}
-                    showPlayButton={(playlistDetail?.length || 0) > 0}
-                    onPlay={() => handlePlay()}
+          list={({ contentContainerStyle }) =>
+            draft ? (
+              <PlaylistReorderList
+                tracks={draft.tracks}
+                header={compactHeader}
+                bottomInset={tabSafeAreaEdgeInsets.bottom}
+                disabled={saveOrder.isPending}
+                onDraggingChange={setDragging}
+                onReorder={tracks => setReorderDraft(current => current && { ...current, tracks })}
+              />
+            ) : (
+              <FlashList
+                contentContainerStyle={{
+                  ...contentContainerStyle,
+                  paddingBottom: tabSafeAreaEdgeInsets.bottom + (editing ? editingHeight : 0),
+                }}
+                scrollIndicatorInsets={{
+                  bottom: Number.MIN_VALUE,
+                }}
+                data={filteredPlaylistDetail}
+                extraData={[editing, selected.size, searchQuery]}
+                renderItem={({ item, index }) => (
+                  <SongItem
+                    data={item}
+                    index={item.originalIndex + 1}
+                    onRequestPlay={() => handlePlay(index)}
+                    onToggle={() => toggle(index)}
+                    onLongPress={() => handleLongPress(index)}
+                    isChecking={editing}
+                    isChecked={selected.has(index)}
                   />
-                  {/* 搜索输入框 */}
-                  {listArea}
-                </View>
-              }
-            />
-          )}
+                )}
+                ListHeaderComponent={
+                  <View>
+                    {compactHeader}
+                    {listArea}
+                  </View>
+                }
+              />
+            )
+          }
         />
       ) : null}
 
-      {loaded ? (
+      {loaded && !draft ? (
         <View
           className={`bg-background-0 border-t border-background-50 ${editing ? "flex" : "hidden"} absolute left-0 bottom-0 w-full`}
           style={{ height: tabSafeAreaEdgeInsets.bottom + editingHeight }}
@@ -332,6 +422,15 @@ export default function Page() {
             case "editMass":
               enterEditMode();
               break;
+            case "reorder":
+              if (!isEditLocked && playlistDetail && playlistDetail.length >= 2) {
+                exitEditMode();
+                Keyboard.dismiss();
+                setSearchQuery("");
+                setDragging(false);
+                setReorderDraft({ playlistId, originalTracks: playlistDetail, tracks: playlistDetail });
+              }
+              break;
             case "close":
             default:
               break;
@@ -340,6 +439,7 @@ export default function Page() {
         onClose={() => setShowActionSheet(false)}
         showActionSheet={showActionSheet}
         current={meta}
+        trackCount={playlistDetail?.length ?? 0}
       />
 
       {/*<SelectActions

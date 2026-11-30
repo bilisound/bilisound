@@ -43,6 +43,7 @@ import CodeIcon from "~/assets/icons/code.svg";
 import BugIcon from "~/assets/icons/bug.svg";
 import ShareIcon from "~/assets/icons/share.svg";
 import ListCheckIcon from "~/assets/icons/list-check.svg";
+import GripLinesIcon from "~/assets/icons/grip-lines.svg";
 import AngleDownIcon from "~/assets/icons/angle-down.svg";
 import EyeIcon from "~/assets/icons/eye.svg";
 import FloppyDiskIcon from "~/assets/icons/floppy-disk.svg";
@@ -108,6 +109,7 @@ const iconMap: Record<string, React.FC<SvgProps>> = {
   "fa6-solid:bug": BugIcon,
   "fa6-solid:share": ShareIcon,
   "fa6-solid:list-check": ListCheckIcon,
+  "fa6-solid:grip-lines": GripLinesIcon,
   "fa6-solid:angle-down": AngleDownIcon,
   "fa6-solid:eye": EyeIcon,
   "fa6-solid:floppy-disk": FloppyDiskIcon,

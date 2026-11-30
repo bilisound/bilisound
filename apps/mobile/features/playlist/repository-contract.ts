@@ -18,6 +18,7 @@ export interface PlaylistRepository {
   addToPlaylist(playlistId: number, playlist: PlayableItem[]): Promise<void>;
   syncPlaylistAmount(playlistId: number): Promise<void>;
   replacePlaylistDetail(playlistId: number, playlist: PlayableItem[]): Promise<void>;
+  reorderPlaylistDetail(playlistId: number, orderedTrackIds: readonly number[]): Promise<void>;
   quickCreatePlaylist(
     title: string,
     description: string,

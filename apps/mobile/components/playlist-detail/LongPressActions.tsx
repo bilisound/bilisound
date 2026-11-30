@@ -10,16 +10,17 @@ import { ActionMenu, ActionMenuItem } from "~/components/action-menu";
 import type { Playlist } from "~/features/playlist";
 import { getVideoImageUrl } from "~/features/bilibili";
 
-export type LongPressAction = "editMeta" | "editCover" | "editMass" | "close";
+export type LongPressAction = "editMeta" | "editCover" | "editMass" | "reorder" | "close";
 
 export interface LongPressActionsProps {
   showActionSheet: boolean;
   onClose: () => void;
   onAction: (action: LongPressAction) => void;
   current?: Playlist;
+  trackCount: number;
 }
 
-export function LongPressActions({ showActionSheet, onAction, onClose, current }: LongPressActionsProps) {
+export function LongPressActions({ showActionSheet, onAction, onClose, current, trackCount }: LongPressActionsProps) {
   const showEditCover = !current?.source;
 
   const menuItems: ActionMenuItem[] = [
@@ -46,6 +47,14 @@ export function LongPressActions({ showActionSheet, onAction, onClose, current }
       iconSize: 18,
       text: "批量管理",
       action: () => onAction("editMass"),
+    },
+    {
+      show: !!current && !current.source && trackCount >= 2,
+      disabled: false,
+      icon: "fa6-solid:grip-lines",
+      iconSize: 20,
+      text: "调整顺序",
+      action: () => onAction("reorder"),
     },
     {
       show: true,

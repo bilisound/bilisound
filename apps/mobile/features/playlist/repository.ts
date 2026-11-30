@@ -47,6 +47,9 @@ const repository: PlaylistRepository = {
       playlist.map(item => toPlaylistDetailInsert(item, playlistId)),
     );
   },
+  reorderPlaylistDetail: async (playlistId, orderedTrackIds) => {
+    await playlistStorage.reorderPlaylistDetail(playlistId, orderedTrackIds);
+  },
   quickCreatePlaylist: async (title, description, list, source, imgUrl) => {
     const color = `#${Math.floor(Math.random() * 16777216)
       .toString(16)
@@ -104,6 +107,7 @@ export const {
   addToPlaylist,
   syncPlaylistAmount,
   replacePlaylistDetail,
+  reorderPlaylistDetail,
   quickCreatePlaylist,
   exportPlaylist,
   exportAllPlaylist,

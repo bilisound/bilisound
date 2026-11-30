@@ -11,7 +11,7 @@ export function isLoading(activeTrack: TrackData | null | undefined, duration: n
   return activeTrack?.uri === PLACEHOLDER_AUDIO || duration <= 0;
 }
 
-function MainBottomSheetCloseHostInner() {
+function MainBottomSheetCloseHostInner({ onBack }: { onBack?: () => void }) {
   const { isOpen, close } = useBottomSheetStore();
 
   // 拦截系统返回事件
@@ -20,6 +20,10 @@ function MainBottomSheetCloseHostInner() {
       // 开启 bottom sheet 时，关闭它
       if (isOpen) {
         close();
+        return true;
+      }
+      if (onBack) {
+        onBack();
         return true;
       }
       // 普通返回
@@ -34,14 +38,14 @@ function MainBottomSheetCloseHostInner() {
 
     const backHandler = BackHandler.addEventListener("hardwareBackPress", onBackPress);
     return () => backHandler.remove();
-  }, [isOpen, close]);
+  }, [isOpen, close, onBack]);
 
   return null;
 }
 
-export function MainBottomSheetCloseHost() {
+export function MainBottomSheetCloseHost({ onBack }: { onBack?: () => void }) {
   if (Platform.OS === "web") {
     return null;
   }
-  return <MainBottomSheetCloseHostInner />;
+  return <MainBottomSheetCloseHostInner onBack={onBack} />;
 }

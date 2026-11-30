@@ -12,6 +12,7 @@ export interface LayoutProps {
   title?: string | ReactNode;
   edgeInsets?: EdgeInsets;
   disableContentPadding?: boolean;
+  onBack?: () => void;
 }
 
 export function Layout({
@@ -21,6 +22,7 @@ export function Layout({
   title,
   edgeInsets,
   disableContentPadding,
+  onBack,
 }: PropsWithChildren<LayoutProps>) {
   const titleRef = useRef<React.ElementRef<typeof Text>>(null);
   const titleText = typeof title === "string" ? title : undefined;
@@ -77,13 +79,16 @@ export function Layout({
                 <LayoutButton
                   iconName={"fa6-solid:arrow-left"}
                   aria-label={"返回"}
-                  onPress={() => {
-                    if (router.canGoBack()) {
-                      router.back();
-                    } else {
-                      router.navigate("/");
-                    }
-                  }}
+                  onPress={
+                    onBack ??
+                    (() => {
+                      if (router.canGoBack()) {
+                        router.back();
+                      } else {
+                        router.navigate("/");
+                      }
+                    })
+                  }
                 />
               ) : (
                 leftAccessories
@@ -123,7 +128,7 @@ export function Layout({
       >
         <View style={styles.contentInner}>{children}</View>
       </View>
-      <MainBottomSheetCloseHost />
+      <MainBottomSheetCloseHost onBack={onBack} />
     </View>
   );
 }

@@ -79,6 +79,7 @@ interface PlaylistStorageMock {
   addToPlaylist: jest.Mock<Promise<void>, [playlistId: number, playlist: PlaylistDetailInsertRow[]]>;
   syncPlaylistAmount: jest.Mock<Promise<void>, [playlistId: number]>;
   replacePlaylistDetail: jest.Mock<Promise<void> | void, [playlistId: number, playlist: PlaylistDetailInsertRow[]]>;
+  reorderPlaylistDetail: jest.Mock<Promise<void> | void, [playlistId: number, orderedTrackIds: readonly number[]]>;
   exportPlaylist: jest.Mock<Promise<PlaylistExport>, [id: number]>;
   exportAllPlaylist: jest.Mock<Promise<PlaylistExport>, []>;
   clonePlaylist: jest.Mock<Promise<number | undefined>, [playlistId: number]>;
@@ -97,6 +98,7 @@ function createStorageMock(): PlaylistStorageMock {
     addToPlaylist: jest.fn(async (_playlistId: number, _playlist: PlaylistDetailInsertRow[]) => undefined),
     syncPlaylistAmount: jest.fn(async (_playlistId: number) => undefined),
     replacePlaylistDetail: jest.fn(async (_playlistId: number, _playlist: PlaylistDetailInsertRow[]) => undefined),
+    reorderPlaylistDetail: jest.fn(async (_playlistId: number, _orderedTrackIds: readonly number[]) => undefined),
     exportPlaylist: jest.fn(async (_id: number) => sampleExport),
     exportAllPlaylist: jest.fn(async () => sampleExport),
     clonePlaylist: jest.fn(async (_playlistId: number) => 2),
@@ -144,6 +146,7 @@ function repositoryCalls(): [keyof PlaylistRepository, unknown[]][] {
     ["addToPlaylist", [1, [samplePlayableItem]]],
     ["syncPlaylistAmount", [1]],
     ["replacePlaylistDetail", [1, [samplePlayableItem]]],
+    ["reorderPlaylistDetail", [1, [1]]],
     ["quickCreatePlaylist", ["New playlist", "Description", [samplePlayableItem]]],
     ["exportPlaylist", [1]],
     ["exportAllPlaylist", []],
