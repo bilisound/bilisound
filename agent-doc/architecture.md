@@ -148,7 +148,7 @@ mobile 端同时存在两套 UI 代码，判断该往哪写之前先确认落点
   - 普通 `className → style` 用 `components/ui/utils/with-class-name.ts` 的 `withClassName()`（直接用 `styled()` 时，TypeScript 会在这类组件上报类型过深）。
   - gluestack 图标用 `components/ui/utils/styled-icon.ts`；expo-image 用 `~/components/image` 导出的 `Image`。
 - 原生端会丢弃没有 RN 对应的工具类（如 `basis-auto`、`overflow-auto`、`fixed`），Metro 会打印汇总警告。另外 Tailwind v4 的 `flex-0` 是 CSS `flex: 0`（`flexBasis: 0%`），在原生端会把元素压扁，不要使用。
-- 视口断点（`sm:`、`md:` 等）在原生端由 `react-native-css` 按 `Dimensions` 的 change 事件计算；`hooks/useWindowSize` 在原生端读 `useSafeAreaFrame`，旋转后可能晚几百毫秒才更新。同一块界面既用断点类、又用 `useWindowSize` 的尺寸做 JS 判断时，旋转过程中会拼出半横半竖的布局。两边必须一致的地方，JS 侧改用 `useWindowDimensions`，它与断点监听同一个事件，会在同一次渲染里更新；例子见 `components/main-bottom-sheet/components/player-control.tsx`。
+- 视口断点（`sm:`、`md:` 等）在原生端由 `react-native-css` 按 `Dimensions` 的 change 事件计算。JS 侧按窗口尺寸做判断时用 `hooks/useWindowSize`，它读 `useWindowDimensions`，与断点监听同一个事件，会在同一次渲染里更新。不要换回 `useSafeAreaFrame`：它在旋转后可能晚几百毫秒才更新，和断点类混用时，旋转过程中会拼出半横半竖的布局。
 
 ### GluestackUI 版本约定
 

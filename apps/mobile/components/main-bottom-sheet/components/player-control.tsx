@@ -4,7 +4,7 @@ import { useCurrentTrack } from "~/features/player";
 import { useActionSheetStore } from "~/components/main-bottom-sheet/stores";
 import { useBottomSheetStore } from "~/store/bottom-sheet";
 import { router } from "expo-router";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { breakpoints, shadow } from "~/constants/styles";
 import { LayoutButton } from "~/components/layout-button";
 import * as TabsPrimitive from "@rn-primitives/tabs";
@@ -18,6 +18,7 @@ import { PlayerProgressTimer } from "./player-progress-timer";
 import { PlayerControlButtons } from "./player-control-buttons";
 import { PlayerControlMenu } from "./player-control-menu";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useWindowSize } from "~/hooks/useWindowSize";
 
 export function PlayerControl() {
   const isInsidePage = useContext(InsidePageContext);
@@ -26,11 +27,7 @@ export function PlayerControl() {
   const close = useBottomSheetStore(state => state.close);
   const [closing, setClosing] = useState(false);
   const [value, setValue] = useState<"current" | "list">("current");
-  // 这里不用 useWindowSize：它在原生端跟随 useSafeAreaFrame，旋转后比 Dimensions 晚最多几百毫秒才更新，
-  // 而播放页的 sm: / md: 断点由 NativeWind 按 Dimensions 计算，两边一前一后会拼出半横半竖的布局。
-  // useWindowDimensions 和 NativeWind 监听同一个 Dimensions 事件，会在同一次渲染里一起更新。
-  // RN 0.88 的 Android 从 WindowMetrics 取窗口尺寸，useWindowSize 注释里的 #41918 在这里不会出现。
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useWindowSize();
   const { top, left, right, bottom } = useSafeAreaInsets();
 
   function handleJump() {
