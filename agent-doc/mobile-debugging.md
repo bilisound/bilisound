@@ -45,6 +45,23 @@ pnpm -C apps/mobile run agent:android:capture -- --label after --local-id <本�
 
 场景文件位于 `apps/mobile/ui-capture/scenarios/`。脚本用 agent-device 打开歌单详情并验证场景，然后将 PNG 写入仓库根目录 `.temp/ui-capture/<label>/`。两次都会生成本地歌单详情、本地歌单菜单和云端歌单菜单。`after` 还会拍摄本地歌单的排序模式。
 
+## 播放页旋转录屏
+
+进入 Dev Client 的业务主界面，确认底部有「当前播放」迷你栏（播放队列非空），并且播放页处于收起状态。`--session` / `--device` 与歌单详情截图相同。
+
+```bash
+pnpm -C apps/mobile run agent:android:rotation -- --label before
+pnpm -C apps/mobile run agent:android:rotation -- --label after
+```
+
+脚本先回放 `apps/mobile/ui-capture/scenarios/now-playing-rotation.ad` 打开播放页，再直接调用 agent-device 录屏并做竖屏 → 横屏 → 竖屏旋转，最后补拍横竖屏静态截图并收起播放页。`record start` 不能写进 `.ad` 回放，否则会报设备锁错误，所以录屏放在脚本里执行。产物写入仓库根目录 `.temp/ui-capture/<label>/`：
+
+- `now-playing-rotation.mp4`：旋转全过程录屏。
+- `now-playing-rotation-sheet.png`：用 ffmpeg `mpdecimate` 去掉近似重复帧后拼成的总览图，旋转过渡中每个有变化的画面占一格。
+- `now-playing-portrait-start.png`、`now-playing-portrait-end.png`、`now-playing-landscape.png`：静态截图，改前改后可用 `magick compare -metric AE` 比对。
+
+本机需要 `ffmpeg`。旋转过渡只持续几百毫秒，静态截图看不出来，判断旋转时布局是否同步要看总览图或录屏。
+
 ## 常见判断
 
 - `snapshot -i` 能确认页面结构和可点击节点，但不能证明图片、阴影、透明度等视觉内容正确。

@@ -89,6 +89,7 @@ bilisound/
 - Mobile dev: `pnpm -C apps/mobile start` (Expo dev client), `pnpm -C apps/mobile ios`, `pnpm -C apps/mobile android`, `pnpm -C apps/mobile web`.
 - Mobile release: `pnpm -C apps/mobile build:android`, `pnpm -C apps/mobile build:web`.
 - Android 歌单详情截图：`pnpm -C apps/mobile run agent:android:capture -- --label before --local-id <id> --cloud-id <id>`。场景位于 `apps/mobile/ui-capture/scenarios/`，产物写入 `.temp/ui-capture/<label>/`。完整用法见 [Mobile 调试入口](agent-doc/mobile-debugging.md#歌单详情截图)。
+- Android 播放页旋转录屏：`pnpm -C apps/mobile run agent:android:rotation -- --label before`。需先停在主界面且有当前播放曲目；场景为 `apps/mobile/ui-capture/scenarios/now-playing-rotation.ad`，录屏、变化帧总览图和横竖屏截图写入 `.temp/ui-capture/<label>/`。完整用法见 [Mobile 调试入口](agent-doc/mobile-debugging.md#播放页旋转录屏)。
 - SDK build: `pnpm -C packages/sdk build` (tsdown → `dist/`).
 - Player build: `pnpm -C packages/player build` (expo-module build).
 - CF Worker dev: `pnpm -C apps/server-cf dev`; deploy: `pnpm -C apps/server-cf deploy`.

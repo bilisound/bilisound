@@ -1,0 +1,7 @@
+open "moe.bilisound.app.dev" "bilisound:///" --platform android
+wait "label=\"查询标签\"" 15000
+orientation portrait
+find "当前播放" click
+wait "label=\"收起播放器\"" 15000
+wait 1500
+screenshot "${OUT_DIR}/now-playing-portrait-start.png"
