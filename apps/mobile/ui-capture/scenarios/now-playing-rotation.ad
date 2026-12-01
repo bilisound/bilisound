@@ -4,4 +4,4 @@ orientation portrait
 find "当前播放" click
 wait "label=\"收起播放器\"" 15000
 wait 1500
-screenshot "${OUT_DIR}/now-playing-portrait-start.png"
+screenshot "${SCREENSHOT}"

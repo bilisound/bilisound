@@ -1,0 +1,5 @@
+open "moe.bilisound.app.dev" "bilisound:///playlist" --platform android
+orientation portrait
+wait "label=\"添加或导入歌单\"" 15000
+wait 1500
+screenshot "${SCREENSHOT}"
