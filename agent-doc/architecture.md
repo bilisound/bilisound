@@ -149,6 +149,8 @@ mobile 端同时存在两套 UI 代码，判断该往哪写之前先确认落点
   - gluestack 图标用 `components/ui/utils/styled-icon.ts`；expo-image 用 `~/components/image` 导出的 `Image`。
 - 原生端会丢弃没有 RN 对应的工具类（如 `basis-auto`、`overflow-auto`、`fixed`），Metro 会打印汇总警告。另外 Tailwind v4 的 `flex-0` 是 CSS `flex: 0`（`flexBasis: 0%`），在原生端会把元素压扁，不要使用。
 - 视口断点（`sm:`、`md:` 等）在原生端由 `react-native-css` 按 `Dimensions` 的 change 事件计算。JS 侧按窗口尺寸做判断时用 `hooks/useWindowSize`，它读 `useWindowDimensions`，与断点监听同一个事件，会在同一次渲染里更新。不要换回 `useSafeAreaFrame`：它在旋转后可能晚几百毫秒才更新，和断点类混用时，旋转过程中会拼出半横半竖的布局。
+  - 只在真正依赖尺寸渲染的组件里订阅 `useWindowSize`。订阅了的组件在旋转时会整体重渲染，订阅放在大页面顶层时，这次重渲染会和断点切换挤进同一次提交，拖慢布局切换（主题编辑器曾因此在竖屏里多停约 0.3 秒两栏）。只在事件处理里用到尺寸时，用 `Dimensions.get("window")` 现取。
+- `react-native-css` 会把 `react-native-safe-area-context` 的 `SafeAreaProvider` 换成自己的包装（`react-native-css/src/components/react-native-safe-area-context.native.tsx`），把安全区 inset 写进根部的 CSS 变量 Context，供 `*-safe` 工具类使用。inset 一变（例如旋转后约 250ms），这个 Context 整个换新，所有带 `className` 的组件都会重新解析样式。这是库的行为，排查旋转后的第二次重渲染时先想到它。
 
 ### GluestackUI 版本约定
 

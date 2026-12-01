@@ -2,7 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Image as ReactNativeImage, Platform, ScrollView, View, Pressable } from "react-native";
+import { Dimensions, Image as ReactNativeImage, Platform, ScrollView, View, Pressable } from "react-native";
 import Toast from "react-native-toast-message";
 
 import { Layout } from "~/components/layout";
@@ -46,7 +46,6 @@ import type {
   YuruCharaLayout,
   YuruCharaVerticalAlign,
 } from "~/features/theme/types";
-import { useWindowSize } from "~/hooks/useWindowSize";
 import { saveBinaryFile } from "~/utils/file";
 
 type FormValues = {
@@ -91,7 +90,6 @@ type ThemeArchiveOutput =
 
 export default function ThemeEditorPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const viewportSize = useWindowSize();
   const saveTheme = useThemeRegistry(state => state.saveTheme);
   const themes = useThemeRegistry(state => state.themes);
   const loaded = useThemeRegistry(state => state.loaded);
@@ -280,7 +278,9 @@ export default function ThemeEditorPage() {
       const draft = createYuruCharaUploadDraft(theme, {
         assetId: nextAsset.id,
         imageSize,
-        viewportSize,
+        // 只在选图时读取一次窗口尺寸，不在页面顶层订阅：订阅会让整页在旋转时重渲染（约 140ms），
+        // 拖慢 md:flex-row 两栏切回单栏。
+        viewportSize: Dimensions.get("window"),
         extractedColors: nextExtractedColors,
       });
       form.setValue("originalScale", draft.yuruChara?.originalScale ?? 100);
