@@ -37,6 +37,7 @@ Web
 列定义以 `storage/sqlite/schema.ts` 为准；原生端的实际建表语句在迁移状态机里（见下节）。从 schema 看不出的约定：
 
 - `playlist_meta.amount` 是冗余的曲目数。`addToPlaylist` 与 `deletePlaylistDetail` 不会更新它，调用方需要再调用 `syncPlaylistAmount`；`replacePlaylistDetail` 与 `clonePlaylist` 会自行更新。
+- 本地歌单的曲目按行 ID 读取。调整顺序时先在事务中校验曲目 ID 集合，再按新顺序重写曲目，保留曲目字段和歌单的 `amount`。SQLite 与 IndexedDB 都会为重写的曲目分配行 ID。
 - `playlist_meta.source` 存 `PlaylistSource`（`typings/playlist.ts`）的 JSON 字符串，编解码在 `features/playlist/mappers.ts`；`extended_data` 也是 JSON 文本。
 - 删除歌单时 `deletePlaylistMeta` 显式删除对应的 `playlist_detail` 行，不依赖外键级联。
 - `theme_profile` 只存在于原生端 SQLite；Web 端的主题元数据与图片 Blob 存在 IndexedDB 的 `themeProfile` / `themeAsset` 对象存储。

@@ -1,0 +1,7 @@
+open "moe.bilisound.app.dev" "bilisound:///detail/${PLAYLIST_ID}" --platform android
+wait "label=\"查看详情\"" 15000
+press "label=\"更多操作\""
+wait text "批量管理" 15000
+wait text "修改封面"
+screenshot "${SCREENSHOT}"
+press "label=\"取消\""

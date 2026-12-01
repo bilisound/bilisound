@@ -49,6 +49,7 @@ const iconsToExtract = [
   "fa6-solid:bug",
   "fa6-solid:share",
   "fa6-solid:list-check",
+  "fa6-solid:grip-lines",
   "fa6-solid:angle-down",
   "fa6-solid:eye",
   "fa6-solid:floppy-disk",

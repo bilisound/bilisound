@@ -34,6 +34,17 @@ pnpm -C apps/mobile run agent:android:open
 9. 当前未发现项目级 npm / Expo 配置能在启动时强制关闭 `Tools button`。不要用固定坐标脚本假装自动关闭；该开关属于设备本地 dev menu 状态，先手动关闭一次更可靠。
 10. 调试结束后停止 `metro prepare` 输出里的 `pid`，并删除它生成的 `apps/mobile/.agent-device/` 临时日志目录。
 
+## 歌单详情截图
+
+进入 Dev Client 的业务主界面后，准备一个至少含两首曲目的本地歌单和一个云端绑定歌单。传入两个歌单的数字 ID。`--session` 默认使用 `bilisound-tablet`，如果设备已由其他会话占用，就传入提示中的会话名。多台设备连接时可以指定 `--device <adb 序列号>`。
+
+```bash
+pnpm -C apps/mobile run agent:android:capture -- --label before --local-id <本地歌单ID> --cloud-id <云端歌单ID>
+pnpm -C apps/mobile run agent:android:capture -- --label after --local-id <本地歌单ID> --cloud-id <云端歌单ID>
+```
+
+场景文件位于 `apps/mobile/ui-capture/scenarios/`。脚本用 agent-device 打开歌单详情并验证场景，然后将 PNG 写入仓库根目录 `.temp/ui-capture/<label>/`。两次都会生成本地歌单详情、本地歌单菜单和云端歌单菜单。`after` 还会拍摄本地歌单的排序模式。
+
 ## 常见判断
 
 - `snapshot -i` 能确认页面结构和可点击节点，但不能证明图片、阴影、透明度等视觉内容正确。

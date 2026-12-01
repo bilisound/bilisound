@@ -1,6 +1,7 @@
 import omit from "lodash/omit";
 
 import { PlaylistDetailInsert, PlaylistMeta, PlaylistMetaInsert } from "./schema";
+import { getOrderedPlaylistDetails } from "./playlist-order";
 
 import { idb } from "~/storage/sqlite/init-web";
 
@@ -123,6 +124,35 @@ export async function replacePlaylistDetail(playlistId: number, playlist: Playli
     await tx.objectStore("playlistMeta").put(meta);
   }
   await tx.done;
+}
+
+export async function reorderPlaylistDetail(playlistId: number, orderedTrackIds: readonly number[]) {
+  const tx = idb.transaction(["playlistDetail", "playlistMeta"], "readwrite");
+  const store = tx.objectStore("playlistDetail");
+  try {
+    const meta = await tx.objectStore("playlistMeta").get(playlistId);
+    if (!meta || (meta.source && JSON.parse(meta.source))) {
+      throw new Error("Only local playlists can be reordered");
+    }
+
+    const tracks = await store.index("by-playlistId").getAll(playlistId);
+    const orderedTracks = getOrderedPlaylistDetails(tracks, orderedTrackIds);
+    for (const id of orderedTrackIds) {
+      await store.delete(id);
+    }
+    for (const track of orderedTracks) {
+      await store.add(omit(track, "id"));
+    }
+    await tx.done;
+  } catch (error) {
+    try {
+      tx.abort();
+    } catch {
+      // An IndexedDB request failure may have already aborted the transaction.
+    }
+    await tx.done.catch(() => {});
+    throw error;
+  }
 }
 
 export async function exportPlaylist(id: number) {

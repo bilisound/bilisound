@@ -68,6 +68,8 @@ export interface SongItemProps {
   index?: number;
   isChecking?: boolean;
   isChecked?: boolean;
+  interactive?: boolean;
+  trailing?: React.ReactNode;
 }
 
 export function SongItem({
@@ -78,6 +80,8 @@ export function SongItem({
   index,
   isChecking,
   isChecked,
+  interactive = true,
+  trailing,
 }: SongItemProps) {
   const { colorValue } = useRawThemeValues();
   const activeTrack = useCurrentTrack();
@@ -127,27 +131,28 @@ export function SongItem({
           </View>
         </View>
       </View>
-      {isChecking ? (
-        <View className="flex-basis-auto">
-          <View
-            className={`w-7 h-7 rounded-full border-2 border-primary-500 dark:border-primary-400 items-center justify-center ${
-              isChecked ? "bg-primary-500 dark:bg-primary-400" : "bg-transparent"
-            }`}
-          >
-            <Icon name={"fa6-solid:check"} size={16} color={isChecked ? "white" : "transparent"} />
+      {trailing ??
+        (isChecking ? (
+          <View className="flex-basis-auto">
+            <View
+              className={`w-7 h-7 rounded-full border-2 border-primary-500 dark:border-primary-400 items-center justify-center ${
+                isChecked ? "bg-primary-500 dark:bg-primary-400" : "bg-transparent"
+              }`}
+            >
+              <Icon name={"fa6-solid:check"} size={16} color={isChecked ? "white" : "transparent"} />
+            </View>
           </View>
-        </View>
-      ) : isActiveTrack ? (
-        <>
-          <View className="flex-basis-auto items-center justify-center w-8">
-            <PlayingIcon />
-          </View>
-        </>
-      ) : null}
+        ) : isActiveTrack ? (
+          <>
+            <View className="flex-basis-auto items-center justify-center w-8">
+              <PlayingIcon />
+            </View>
+          </>
+        ) : null)}
     </>
   );
 
-  return data ? (
+  return data && interactive ? (
     <Pressable
       onPress={async () => {
         if (isChecking) {
@@ -166,6 +171,6 @@ export function SongItem({
       {inner}
     </Pressable>
   ) : (
-    <View className="px-4 h-16 flex-row gap-3 items-center"> {inner}</View>
+    <View className="px-4 h-16 flex-row gap-3 items-center">{inner}</View>
   );
 }

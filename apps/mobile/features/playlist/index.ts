@@ -33,6 +33,7 @@ export {
   addToPlaylist,
   syncPlaylistAmount,
   replacePlaylistDetail,
+  reorderPlaylistDetail,
   quickCreatePlaylist,
   exportPlaylist,
   exportAllPlaylist,
