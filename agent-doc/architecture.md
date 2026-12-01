@@ -138,7 +138,9 @@ mobile 端同时存在两套 UI 代码，判断该往哪写之前先确认落点
 
 - 样式引擎是 NativeWind v5 + `react-native-css` + Tailwind v4。v5 目前只有 RC：`nativewind` 与 `react-native-css` 必须按精确版本成对升级（`nativewind` 的 peer 锁死了 `react-native-css` 版本）。上游 RC 只在 Expo 57 上验证过，本仓库跑在更新的 Expo / RN 上，升级后要重新做视觉回归。
 - 根 `pnpm-workspace.yaml` 的 `overrides` 把 `lightningcss` 钉在单一版本：Expo 的 CSS 管线与 `react-native-css` 用不同版本时，`global.css` 会反序列化失败。
-- `patches/react-native-css@3.1.0-rc.1.patch` 回移了上游 #504：`react-native-css/components` 手写了一份 `react-native` 导出清单，RC 版缺少 RN 0.88 新增的 `AssetRegistry`，expo-asset 会在启动时报 `getAssetByID of undefined`。升级 `react-native-css` 时先确认新版已包含该修复，再删除补丁。
+- `patches/react-native-css@3.1.0-rc.1.patch` 包含两处修改，升级 `react-native-css` 时逐条确认新版是否已修复，再决定保留或删除：
+  - 回移上游 #504：`react-native-css/components` 手写了一份 `react-native` 导出清单，RC 版缺少 RN 0.88 新增的 `AssetRegistry`，expo-asset 会在启动时报 `getAssetByID of undefined`。
+  - 改写安全区包装 `src/components/react-native-safe-area-context.native.tsx`（见下方「安全区变量」一条）。截至 4.0.0-rc.1 和 nightly，上游仍是原写法。
 - 没有 `tailwind.config.js`。主题 token、阴影、字体等写在 `global.css` 的 `@theme` 里；扫描范围由 `@source` 显式限定为 `app/`、`components/`、`features/`。`postcss.config.mjs` 只挂 `@tailwindcss/postcss`。
 - `metro.config.js` 的 `inlineRem: 16` 保留 v4 时的 rem 换算；v5 原生默认是 14，去掉会让所有 rem 尺寸缩小。
 - 颜色是运行时变量：`global.css` 用 `@theme inline` 把 `--color-primary-500` 映射为 `rgb(var(--primary-500))`；原始 RGB 通道由 `GluestackUIProvider` 提供（原生用 `VariableContextProvider`，Web 写入 `:root` 的 `<style>`，让 portal 出去的浮层也能继承）。JS 侧（`ConfigDetail`、`useRawThemeValues`、用户主题）仍使用 `--color-*` 键名，转换只在 `toCssVariables()` 一处。
@@ -150,7 +152,7 @@ mobile 端同时存在两套 UI 代码，判断该往哪写之前先确认落点
 - 原生端会丢弃没有 RN 对应的工具类（如 `basis-auto`、`overflow-auto`、`fixed`），Metro 会打印汇总警告。另外 Tailwind v4 的 `flex-0` 是 CSS `flex: 0`（`flexBasis: 0%`），在原生端会把元素压扁，不要使用。
 - 视口断点（`sm:`、`md:` 等）在原生端由 `react-native-css` 按 `Dimensions` 的 change 事件计算。JS 侧按窗口尺寸做判断时用 `hooks/useWindowSize`，它读 `useWindowDimensions`，与断点监听同一个事件，会在同一次渲染里更新。不要换回 `useSafeAreaFrame`：它在旋转后可能晚几百毫秒才更新，和断点类混用时，旋转过程中会拼出半横半竖的布局。
   - 只在真正依赖尺寸渲染的组件里订阅 `useWindowSize`。订阅了的组件在旋转时会整体重渲染，订阅放在大页面顶层时，这次重渲染会和断点切换挤进同一次提交，拖慢布局切换（主题编辑器曾因此在竖屏里多停约 0.3 秒两栏）。只在事件处理里用到尺寸时，用 `Dimensions.get("window")` 现取。
-- `react-native-css` 会把 `react-native-safe-area-context` 的 `SafeAreaProvider` 换成自己的包装（`react-native-css/src/components/react-native-safe-area-context.native.tsx`），把安全区 inset 写进根部的 CSS 变量 Context，供 `*-safe` 工具类使用。inset 一变（例如旋转后约 250ms），这个 Context 整个换新，所有带 `className` 的组件都会重新解析样式。这是库的行为，排查旋转后的第二次重渲染时先想到它。
+- 安全区变量：`react-native-css` 的 Metro resolver 会把 `react-native-safe-area-context` 换成自己的包装（`src/components/react-native-safe-area-context.native.tsx`），把安全区 inset 作为 `--react-native-css-safe-area-inset-*` 变量提供给 `*-safe` 工具类和 `env(safe-area-inset-*)`。原版把 inset 写进 CSS 变量 Context，inset 一变（例如旋转后约 250ms）Context 整个换新，所有带 `className` 的组件都会重新解析样式（主题编辑器一次约 78ms）。本仓库的 patch 让最外层的 `SafeAreaProvider` 改为在 layout effect 里写入 `rootVariables`：这是可订阅的 observable，只有读到这些变量的元素会重渲染。嵌套的 `SafeAreaProvider` 仍用 Context 覆盖，Context 变量优先于 root 变量，子树 inset 不同时的语义不变。限制：同时存在多个互不嵌套的顶层 `SafeAreaProvider` 时，它们会写同一组 root 变量。
 
 ### GluestackUI 版本约定
 

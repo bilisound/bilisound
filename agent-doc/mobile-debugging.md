@@ -146,4 +146,13 @@ watchman watch-project <仓库根目录>
 # kill 旧 Metro 后重新启动（必要时带 --clear 清 Metro 缓存）
 ```
 
+**改了 `patches/` 之后**：pnpm 会把打过 patch 的包装进带新 hash 的目录，旧 hash 目录仍留在 `node_modules/.pnpm` 里。Metro 复用旧缓存时，可能把新旧两份 `react-native-css` 打进同一个 bundle。旧副本不被 resolver 识别为「内部文件」，它对 `react-native` 的引用会被重定向回自己，启动时报 `RangeError: Maximum call stack size exceeded`，栈里全是 `get NativeModules`。确认方法：
+
+```bash
+curl -s "http://127.0.0.1:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&minify=false" -o .temp/bundle.js
+grep -o 'node_modules/\.pnpm/react-native-css@[^/]*' .temp/bundle.js | sort | uniq -c
+```
+
+出现两个 hash 就清缓存重启 Metro。`agent-device metro prepare` 没有清缓存选项，用 `pnpm -C apps/mobile exec expo start --dev-client --clear --port 8081` 在后台启动（遵守长期运行进程规则）。不要加 `CI=1`：CI 模式下 Expo 不监听文件变化，之后的改动都不会进 bundle。
+
 **教训**：在 Metro watch 失效的情况下做过多个「修复实验」（cssInterop 注册、硬编码 className 等）都看似无效，实际是改动从未进入 bundle。凡是在改代码后怀疑「修复不生效」，**先 curl bundle 确认改动已编译**，再讨论代码本身。

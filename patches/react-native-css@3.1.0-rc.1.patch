@@ -40,3 +40,81 @@ index ead6ff4e49a132f375488744647af5baeb9a17a6..e624083970d02da8a8a0d152cf695eda
 +    return require("react-native").AssetRegistry;
 +  },
  };
+diff --git a/src/components/react-native-safe-area-context.native.tsx b/src/components/react-native-safe-area-context.native.tsx
+index 5370e80979fa608d778db92278221c2240d3e0b2..7b7c70799955d9fd7e29cf054218ad61b2b300ec 100644
+--- a/src/components/react-native-safe-area-context.native.tsx
++++ b/src/components/react-native-safe-area-context.native.tsx
+@@ -1,17 +1,27 @@
+-import { useContext, useMemo, type PropsWithChildren } from "react";
++import {
++  createContext,
++  useContext,
++  useLayoutEffect,
++  useMemo,
++  type PropsWithChildren,
++} from "react";
+ 
+ import {
++  rootVariables,
+   VariableContext,
+   VariableContextProvider,
+ } from "react-native-css/native-internal";
+ import {
+   SafeAreaProvider as OriginalSafeAreaProvider,
+   useSafeAreaInsets,
++  type EdgeInsets,
+   type SafeAreaProviderProps,
+ } from "react-native-safe-area-context";
+ 
+ export * from "react-native-safe-area-context";
+ 
++const HasSafeAreaEnvContext = createContext(false);
++
+ export function SafeAreaProvider({
+   children,
+   ...props
+@@ -24,6 +34,44 @@ export function SafeAreaProvider({
+ }
+ 
+ function SafeAreaEnv({ children }: PropsWithChildren) {
++  const hasParent = useContext(HasSafeAreaEnvContext);
++  return hasParent ? (
++    <NestedSafeAreaEnv>{children}</NestedSafeAreaEnv>
++  ) : (
++    <RootSafeAreaEnv>{children}</RootSafeAreaEnv>
++  );
++}
++
++// The outermost provider publishes the insets as root variables. Only elements
++// that resolve env(safe-area-inset-*) subscribe to these observables, so a
++// change of insets (e.g. after a rotation) no longer replaces the
++// VariableContext and restyles every element in the app.
++function RootSafeAreaEnv({ children }: PropsWithChildren) {
++  const insets = useSafeAreaInsets();
++
++  useLayoutEffect(() => {
++    setRootInsets(insets);
++  }, [insets]);
++
++  return (
++    <HasSafeAreaEnvContext value={true}>{children}</HasSafeAreaEnvContext>
++  );
++}
++
++function setRootInsets(insets: EdgeInsets) {
++  rootVariables("react-native-css-safe-area-inset-bottom").set([
++    [insets.bottom],
++  ]);
++  rootVariables("react-native-css-safe-area-inset-left").set([[insets.left]]);
++  rootVariables("react-native-css-safe-area-inset-right").set([
++    [insets.right],
++  ]);
++  rootVariables("react-native-css-safe-area-inset-top").set([[insets.top]]);
++}
++
++// Nested providers can report different insets for their subtree. Inherited
++// variables win over root variables, so they keep overriding through context.
++function NestedSafeAreaEnv({ children }: PropsWithChildren) {
+   const insets = useSafeAreaInsets();
+   const parentVars = useContext(VariableContext);
+ 
