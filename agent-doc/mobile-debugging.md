@@ -98,6 +98,8 @@ agent-device open moe.bilisound.app.dev "exp+bilisound-client-mobile://expo-deve
 
 两组产物要按相同的场景顺序拍：前一个场景留下的页面会出现在弹层后面，顺序不同会让静态截图产生和改动无关的差异。
 
+拍完 baseline 后，先用同样的 `agent-device open ... ?url=http%3A%2F%2F127.0.0.1%3A8081` 把 Dev Client 连回当前分支的 Metro，再停掉 8082。停掉 Metro 不会卸载已经加载的 JS，否则设备会一直跑 baseline 的旧代码，看起来像修复又回退了。用 `adb shell dumpsys activity activities | grep dat=` 能看到 Dev Client 最后一次打开的 URL。
+
 本机需要 `ffmpeg` 和 ImageMagick 7（`magick`）。旋转过渡只持续几百毫秒，静态截图看不出来，判断旋转时布局是否同步要看总览图、对比图或录屏。
 
 ## 常见判断
