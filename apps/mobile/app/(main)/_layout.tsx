@@ -321,7 +321,10 @@ export default function TabLayout() {
           <TabSlot />
         </View>
         {!isSideTabList && <CurrentPlaying />}
+        {/* asChild：expo-router 58 起 TabList 默认是 SafeAreaView，会在左右再叠加一次安全区（additive），
+            和 tabListSafeAreaStyle 里自己加的 padding 重复，横屏时侧边栏内容区被挤窄，图标溢出到栏外。 */}
         <TabList
+          asChild
           accessibilityRole="tablist"
           style={[
             tabListSafeAreaStyle,
@@ -331,17 +334,19 @@ export default function TabLayout() {
             isSideTabList && { width: sideTabListWidth + edgeInsets.left },
           ]}
         >
-          {isSideTabList && <View style={[styles.spacer, isWide && styles.spacerWide]} aria-hidden={true} />}
-          <TabTrigger asChild name="playlist" href="/(main)/(playlist)/playlist">
-            <TabTriggerChild iconName={"fa6-solid:list"} title={"歌单"} />
-          </TabTrigger>
-          <TabTrigger asChild name="index" href="/(main)">
-            <TabTriggerChild iconName={"fa6-solid:magnifying-glass"} title={"查询"} />
-          </TabTrigger>
-          <TabTrigger asChild name="settings" href="/(main)/settings">
-            <TabTriggerChild iconName={"fa6-solid:gear"} title={"设置"} />
-          </TabTrigger>
-          {isSideTabList && <CurrentPlayingTablet />}
+          <View>
+            {isSideTabList && <View style={[styles.spacer, isWide && styles.spacerWide]} aria-hidden={true} />}
+            <TabTrigger asChild name="playlist" href="/(main)/(playlist)/playlist">
+              <TabTriggerChild iconName={"fa6-solid:list"} title={"歌单"} />
+            </TabTrigger>
+            <TabTrigger asChild name="index" href="/(main)">
+              <TabTriggerChild iconName={"fa6-solid:magnifying-glass"} title={"查询"} />
+            </TabTrigger>
+            <TabTrigger asChild name="settings" href="/(main)/settings">
+              <TabTriggerChild iconName={"fa6-solid:gear"} title={"设置"} />
+            </TabTrigger>
+            {isSideTabList && <CurrentPlayingTablet />}
+          </View>
         </TabList>
         {showYuruChara && <YuruChara />}
       </Tabs>
