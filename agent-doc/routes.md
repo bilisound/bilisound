@@ -55,6 +55,7 @@ app/
 ### (main) Tab 组 (`(main)/_layout.tsx`)
 
 - 使用 `expo-router/ui` 的自定义 `<Tabs>` / `<TabList>` / `<TabTrigger>`，不是 Expo Router 的 `NativeTabs`
+- `<TabList>` 必须带 `asChild`：expo-router 58 起 `TabList` 默认渲染为 `SafeAreaView`，左右安全区是 additive，会和布局里自己加的 padding 叠加两次，横屏时侧边栏图标会溢出到栏外
 - 三个 Tab: 歌单、查询、设置
 - 窄屏（宽度 < `breakpoints.sm`）：底部 Tab 栏，上方固定当前播放迷你栏 (进度条 + 歌曲信息)
 - 宽屏（宽度 ≥ `breakpoints.sm`）：左侧 Tab 栏，当前播放信息改由侧栏内的 `CurrentPlayingTablet` 显示；宽度 ≥ `breakpoints.xl` 时侧栏展开为宽版

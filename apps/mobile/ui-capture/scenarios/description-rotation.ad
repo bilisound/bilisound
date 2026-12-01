@@ -1,0 +1,4 @@
+open "moe.bilisound.app.dev" "bilisound:///description?id=${VIDEO_ID}" --platform android
+orientation portrait
+wait 3000
+screenshot "${SCREENSHOT}"

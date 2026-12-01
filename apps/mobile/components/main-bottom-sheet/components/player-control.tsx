@@ -53,7 +53,8 @@ export function PlayerControl() {
 
   return (
     // iOS 下播放界面横屏布局问题的 workaround
-    // 新增：key={isHorizontal} 以确保在横屏切换时重新渲染
+    // key={isHorizontal}：横竖屏切换时整棵重新挂载。封面等尺寸靠 onLayout 反推，不重新挂载的话，
+    // 旋转后横屏的左右比例会停在和直接横屏打开时不同的状态。
     <View
       className={"flex-col sm:flex-row"}
       style={{

@@ -17,6 +17,8 @@
     "agent:android:metro": "adb reverse tcp:8081 tcp:8081 && EXPO_PUBLIC_ENV=development agent-device metro prepare --project-root . --kind expo --public-base-url http://127.0.0.1:8081 --port 8081",
     "agent:android:open": "agent-device open moe.bilisound.app.dev --platform android --session bilisound-tablet --relaunch",
     "agent:android:capture": "tsx ./scripts/agent-android-capture.mts",
+    "agent:android:rotation": "tsx ./scripts/agent-android-rotation.mts",
+    "agent:rotation:compare": "tsx ./scripts/agent-rotation-compare.mts",
     "generate-migration": "drizzle-kit generate",
     "generate-license": "generate-license-file --input package.json --output third-party-licenses.txt --overwrite --ci",
     "extract-icons": "tsx ./scripts/extract-icons.mts",

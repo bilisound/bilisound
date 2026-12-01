@@ -1,0 +1,5 @@
+open "moe.bilisound.app.dev" "bilisound:///settings/theme/editor?id=${THEME_ID}" --platform android
+orientation portrait
+wait text "编辑主题" 15000
+wait 1500
+screenshot "${SCREENSHOT}"
