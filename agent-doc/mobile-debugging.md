@@ -51,23 +51,54 @@ pnpm -C apps/mobile run agent:android:capture -- --label after --local-id <本�
 
 ```bash
 pnpm -C apps/mobile run agent:android:rotation -- --label before
-pnpm -C apps/mobile run agent:android:rotation -- --label before --scene playlist
 pnpm -C apps/mobile run agent:android:rotation -- --label before --scene playlist-detail --playlist-id <歌单ID>
+pnpm -C apps/mobile run agent:android:rotation -- --label before --scene video-detail --video-id <BV号>
 ```
 
-| `--scene`             | 页面                     | 前提                                           |
-| --------------------- | ------------------------ | ---------------------------------------------- |
-| `now-playing`（默认） | 正在播放（底部播放面板） | 底部有「当前播放」迷你栏，播放面板处于收起状态 |
-| `playlist`            | 歌单列表                 | 无                                             |
-| `playlist-detail`     | 歌单详情                 | 传入一个存在的歌单 ID                          |
+| `--scene`              | 页面                                       | 需要的参数 / 前提                              |
+| ---------------------- | ------------------------------------------ | ---------------------------------------------- |
+| `now-playing`（默认）  | 正在播放（底部播放面板）                   | 底部有「当前播放」迷你栏，播放面板处于收起状态 |
+| `home`                 | 首页（查询）                               | 无                                             |
+| `playlist`             | 歌单列表                                   | 无                                             |
+| `playlist-detail`      | 歌单详情                                   | `--playlist-id`                                |
+| `playlist-detail-menu` | 歌单详情 +「更多操作」菜单（`ActionMenu`） | `--playlist-id`                                |
+| `cover-picker`         | 选择歌单封面                               | `--playlist-id`                                |
+| `video-detail`         | 视频详情                                   | `--video-id`                                   |
+| `description`          | 视频简介（formSheet）                      | `--video-id`                                   |
+| `theme-editor`         | 编辑主题                                   | `--theme-id`                                   |
+| `theme-editor-mascot`  | 编辑主题的看板娘「调整位置和大小」模式     | `--theme-id`，且该主题已上传看板娘图片         |
 
-脚本先回放 `apps/mobile/ui-capture/scenarios/<scene>-rotation.ad` 打开页面并拍竖屏起始截图，再直接调用 agent-device 录屏并旋转，最后补拍横竖屏静态截图并恢复现场。`record start` 不能写进 `.ad` 回放，否则会报设备锁错误，所以录屏放在脚本里执行。新增页面时加一个 `<scene>-rotation.ad`，并在脚本的 `scenes` 里登记。产物写入仓库根目录 `.temp/ui-capture/<label>/`，文件名以场景名开头：
+脚本先回放 `apps/mobile/ui-capture/scenarios/<scene>-rotation.ad` 打开页面并拍竖屏起始截图，再直接调用 agent-device 录屏并旋转，最后补拍横竖屏静态截图并按场景恢复现场（收起面板、关菜单或返回）。`record start` 不能写进 `.ad` 回放，否则会报设备锁错误，所以录屏放在脚本里执行。新增页面时加一个 `<scene>-rotation.ad`，并在脚本的 `scenes` 里登记。产物写入仓库根目录 `.temp/ui-capture/<label>/`，文件名以场景名开头：
 
 - `<scene>-rotation.mp4`：旋转全过程录屏。
 - `<scene>-rotation-sheet.png`：用 ffmpeg `mpdecimate` 去掉近似重复帧后拼成的总览图，旋转过渡中每个有变化的画面占一格。
-- `<scene>-portrait-start.png`、`<scene>-portrait-end.png`、`<scene>-landscape.png`：静态截图，改前改后可用 `magick compare -metric AE` 比对。
+- `<scene>-portrait-start.png`、`<scene>-portrait-end.png`、`<scene>-landscape.png`：静态截图。
 
-本机需要 `ffmpeg`。旋转过渡只持续几百毫秒，静态截图看不出来，判断旋转时布局是否同步要看总览图或录屏。
+歌单、视频、主题 ID 可以从设备上的数据库副本里查：`adb exec-out run-as moe.bilisound.app.dev cat files/SQLite/playlist > .temp/playlist.db`，再用 `sqlite3 -readonly` 查 `playlist_meta`、`playlist_detail`、`theme_profile`。`playlist-detail-menu` 的场景等待「修改信息」，云端绑定和本地歌单都能用。
+
+### 改前改后对比
+
+两组产物拍好后，用对比脚本生成过渡帧对比图并比较静态截图：
+
+```bash
+pnpm -C apps/mobile run agent:rotation:compare -- --before before --after after --scene now-playing --scene playlist-detail
+```
+
+- 每个场景在 `.temp/ui-capture/compare/` 下生成 `<scene>-p2l.png`（竖转横）和 `<scene>-l2p.png`（横转竖），上排是 `--before`，下排是 `--after`，每排是旋转开始后 0.1–0.66 秒的 9 帧。录屏画布固定是设备的自然方向，脚本会裁掉另一方向画面的黑边。
+- 终端打印三张静态截图的差异像素占比，默认去掉顶部 150px 状态栏（`--status-bar` 可调）。
+
+改前要拍集成分支上的版本时，按 tuu-create-feature 的 UI 验收约定另建 baseline worktree，装依赖后用另一个端口起 Metro，让 Dev Client 连过去：
+
+```bash
+adb reverse tcp:8082 tcp:8082
+# 在 baseline worktree 的 apps/mobile 下
+EXPO_PUBLIC_ENV=development agent-device metro prepare --project-root . --kind expo --public-base-url http://127.0.0.1:8082 --port 8082
+agent-device open moe.bilisound.app.dev "exp+bilisound-client-mobile://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8082" --platform android --session bilisound-tablet
+```
+
+两组产物要按相同的场景顺序拍：前一个场景留下的页面会出现在弹层后面，顺序不同会让静态截图产生和改动无关的差异。
+
+本机需要 `ffmpeg` 和 ImageMagick 7（`magick`）。旋转过渡只持续几百毫秒，静态截图看不出来，判断旋转时布局是否同步要看总览图、对比图或录屏。
 
 ## 常见判断
 

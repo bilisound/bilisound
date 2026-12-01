@@ -1,0 +1,5 @@
+open "moe.bilisound.app.dev" "bilisound:///utils/cover-picker?listId=${PLAYLIST_ID}" --platform android
+orientation portrait
+wait text "选择歌单封面" 15000
+wait 2500
+screenshot "${SCREENSHOT}"

@@ -11,29 +11,46 @@ const { values } = parseArgs({
     label: { type: "string" },
     scene: { type: "string", default: "now-playing" },
     "playlist-id": { type: "string" },
+    "video-id": { type: "string" },
+    "theme-id": { type: "string" },
     session: { type: "string", default: "bilisound-tablet" },
     device: { type: "string" },
   },
 });
 
 // 每个场景对应 ui-capture/scenarios/<scene>-rotation.ad：负责打开页面并拍竖屏起始截图。
+// requires 是场景需要的命令行参数，会以 PLAYLIST_ID / VIDEO_ID / THEME_ID 传给场景；
 // teardown 是录完以后恢复现场需要的操作。
-const scenes: Record<string, { needsPlaylistId?: boolean; teardown?: string[][] }> = {
+type Param = "playlist-id" | "video-id" | "theme-id";
+const scenes: Record<string, { requires?: Param[]; teardown?: string[][] }> = {
   "now-playing": { teardown: [["press", 'label="收起播放器"']] },
+  home: {},
   playlist: {},
-  "playlist-detail": { needsPlaylistId: true },
+  "playlist-detail": { requires: ["playlist-id"] },
+  "playlist-detail-menu": { requires: ["playlist-id"], teardown: [["press", 'label="取消"']] },
+  "cover-picker": { requires: ["playlist-id"], teardown: [["back"]] },
+  "video-detail": { requires: ["video-id"], teardown: [["back"]] },
+  description: { requires: ["video-id"], teardown: [["back"]] },
+  "theme-editor": { requires: ["theme-id"], teardown: [["back"]] },
+  "theme-editor-mascot": { requires: ["theme-id"], teardown: [["press", 'label="取消"'], ["back"]] },
 };
 
-const { label, scene, "playlist-id": playlistId, session, device } = values;
+const { label, scene, session, device } = values;
 const sceneConfig = scenes[scene];
+const params: Record<Param, string | undefined> = {
+  "playlist-id": values["playlist-id"],
+  "video-id": values["video-id"],
+  "theme-id": values["theme-id"],
+};
 if (
   !label ||
   !/^[\w-]+$/.test(label) ||
   !sceneConfig ||
-  (sceneConfig.needsPlaylistId && !/^[1-9]\d*$/.test(playlistId ?? ""))
+  (sceneConfig.requires ?? []).some(param => !/^\w+$/.test(params[param] ?? ""))
 ) {
   console.error(
-    `Usage: pnpm run agent:android:rotation --label <before|after|...> [--scene <${Object.keys(scenes).join("|")}>] [--playlist-id <id>]`,
+    "Usage: pnpm run agent:android:rotation --label <before|after|...> " +
+      `[--scene <${Object.keys(scenes).join("|")}>] [--playlist-id <id>] [--video-id <BV id>] [--theme-id <id>]`,
   );
   process.exit(1);
 }
@@ -72,7 +89,11 @@ agentDevice(
   "--env",
   `SCREENSHOT=${path.join(output, `${scene}-portrait-start.png`)}`,
   "--env",
-  `PLAYLIST_ID=${playlistId ?? ""}`,
+  `PLAYLIST_ID=${params["playlist-id"] ?? ""}`,
+  "--env",
+  `VIDEO_ID=${params["video-id"] ?? ""}`,
+  "--env",
+  `THEME_ID=${params["theme-id"] ?? ""}`,
 );
 const video = path.join(output, `${scene}-rotation.mp4`);
 agentDevice("record", "start", video);

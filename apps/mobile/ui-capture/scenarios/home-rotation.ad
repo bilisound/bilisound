@@ -1,0 +1,5 @@
+open "moe.bilisound.app.dev" "bilisound:///" --platform android
+orientation portrait
+wait "label=\"历史记录\"" 15000
+wait 1500
+screenshot "${SCREENSHOT}"

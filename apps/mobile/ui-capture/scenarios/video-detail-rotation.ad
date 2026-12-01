@@ -1,0 +1,5 @@
+open "moe.bilisound.app.dev" "bilisound:///video/${VIDEO_ID}" --platform android
+orientation portrait
+wait "label=\"查看详情\"" 15000
+wait 3000
+screenshot "${SCREENSHOT}"
