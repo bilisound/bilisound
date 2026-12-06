@@ -121,7 +121,7 @@ export function PlayerQueueList() {
 
   return (
     <View className={"pb-2 md:py-0 flex-1"}>
-      <View className="flex-row items-center justify-between px-4 h-11">
+      <View className="flex-row items-center justify-between ps-4 pe-2.5 h-14">
         <Text className="text-sm text-typography-500">{`共 ${entries.length} 首`}</Text>
         <LayoutButton
           iconName={editing ? "fa6-solid:check" : "fa6-solid:pen"}
