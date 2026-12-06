@@ -18,6 +18,9 @@ export {
   refreshCurrentTrack,
 } from "./track-operations";
 
+// 播放队列编辑（删除 / 拖拽排序）
+export { moveQueueTrack, removeQueueTrack, QueueChangedError, type QueueTrackRef } from "./queue-editing";
+
 // 队列持久化 / 播放会话恢复
 export { ensureQueueRestored, saveTrackData } from "./queue-persistence";
 

@@ -301,7 +301,11 @@ export async function replaceTrack(index: number, trackData: TrackData): Promise
 
 /**
  * 删除曲目
- * @param index
+ *
+ * 删除当前曲目时，播放器切到播放顺序（随机播放开启时即打乱后的顺序）中排在它后面、
+ * 且没有被删除的第一首；它后面没有了，就切到它前面最近的一首。播放/暂停状态保持不变。
+ * 全部删除时清空队列。
+ * @param index 规范队列索引
  */
 export async function deleteTracks(index: number | number[]): Promise<void> {
   if (Platform.OS === "web") {
@@ -315,6 +319,17 @@ export async function deleteTracks(index: number | number[]): Promise<void> {
     return BilisoundPlayerModule.deleteTracks(JSON.stringify(index));
   }
   return BilisoundPlayerModule.deleteTrack(index);
+}
+
+/**
+ * 移动曲目
+ *
+ * 不会打断当前曲目的播放；随机播放顺序跟随被移动的曲目，不会被重新打乱。
+ * @param from 被移动曲目的规范队列索引
+ * @param to 移动后的规范队列索引
+ */
+export function moveTrack(from: number, to: number): Promise<void> {
+  return BilisoundPlayerModule.moveTrack(from, to);
 }
 
 /**

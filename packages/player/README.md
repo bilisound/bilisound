@@ -33,7 +33,8 @@ SDK 获取音频 URL → Player.addTrack() → Player.play() → 音频输出
 | `setQueue(tracks, startIndex)`          | 设置完整队列并从规范索引开始，初始进度为 0、播放状态为暂停 |
 | `setQueueWithOptions(tracks, options)`  | 原子替换队列、规范索引、进度（秒）与播放状态               |
 | `addTrack(track)` / `addTracks(tracks)` | 添加曲目                                                   |
-| `deleteTracks(indices)`                 | 删除指定曲目                                               |
+| `deleteTracks(indices)`                 | 删除指定曲目，规则见下文「编辑队列」                       |
+| `moveTrack(from, to)`                   | 移动规范队列中的曲目，不打断当前播放                       |
 | `clearQueue()`                          | 清空队列                                                   |
 | `replaceTrack(index, track)`            | 替换曲目并保留该队列 occurrence                            |
 | `getNextTrackIndex()`                   | 查询当前播放顺序中的下一项规范索引                         |
@@ -88,6 +89,12 @@ import { useCurrentTrack, useIsPlaying, useProgress, useQueue, useRepeatMode, us
 公开队列始终保持规范顺序。Player 使用内部 occurrence token 维护固定随机顺序；重复的业务曲目 ID 仍是不同队列项。应用按钮、自然结束和系统媒体控制共用该顺序。
 
 `setQueueWithOptions` 的 `beginIndex` 始终是规范队列索引，`position` 以秒为单位，`preservePlaybackState` 决定事务后是否恢复调用前的播放意图。
+
+## 编辑队列
+
+- `moveTrack(from, to)` 的两个参数都是规范队列索引。曲目连同它的 occurrence 一起移动，随机播放顺序跟随移动后的位置；当前曲目不会被重新加载，播放不中断。
+- 随机播放开启时，界面上「按播放顺序拖拽」应改用 `setPlaybackOrder(order)` 只重写播放顺序，规范队列保持不变。
+- `deleteTracks(indices)` 未删除当前曲目时，当前曲目继续播放；删除了当前曲目时，跳到播放顺序中下一首未被删除的曲目，没有则跳到上一首；删除全部曲目时等同于清空队列，不再有当前曲目。
 
 ## 事件
 

@@ -9,7 +9,7 @@ import { DualScrollView } from "~/components/dual-scroll-view";
 import { Layout, LayoutButton } from "~/components/layout";
 import { Header } from "~/components/playlist-detail/Header";
 import { LongPressActions } from "~/components/playlist-detail/LongPressActions";
-import { PlaylistReorderList } from "~/components/playlist-detail/playlist-reorder-list";
+import { SongReorderList } from "~/components/song-reorder-list";
 import { SongItem } from "~/components/song-item";
 import {
   AlertDialog,
@@ -45,6 +45,9 @@ interface ReorderDraft {
   originalTracks: PlaylistTrack[];
   tracks: PlaylistTrack[];
 }
+
+const getTrackKey = (track: PlaylistTrack) => String(track.id);
+const getTrackSongData = (track: PlaylistTrack) => track;
 
 function extractAndProcessImgUrls(playlistDetails: PlaylistTrack[]) {
   const imgUrls = playlistDetails.map(detail => detail.imgUrl);
@@ -279,8 +282,10 @@ export default function Page() {
           }}
           list={({ contentContainerStyle }) =>
             draft ? (
-              <PlaylistReorderList
-                tracks={draft.tracks}
+              <SongReorderList
+                items={draft.tracks}
+                keyExtractor={getTrackKey}
+                getSongData={getTrackSongData}
                 header={compactHeader}
                 bottomInset={tabSafeAreaEdgeInsets.bottom}
                 disabled={saveOrder.isPending}

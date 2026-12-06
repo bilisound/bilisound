@@ -72,6 +72,20 @@ final class PlaybackOrderManager {
         reindexPlaybackOrder()
     }
 
+    /// Moves one canonical occurrence to `to` (its final index).
+    ///
+    /// Playback order is stored as occurrence tokens, so the shuffled order follows the
+    /// moved occurrence without any extra bookkeeping.
+    func move(from: Int, to: Int) {
+        precondition(canonicalTokens.indices.contains(from), "Move index is outside the canonical queue")
+        precondition(canonicalTokens.indices.contains(to), "Move target is outside the canonical queue")
+        guard from != to else { return }
+
+        let token = canonicalTokens.remove(at: from)
+        canonicalTokens.insert(token, at: to)
+        reindexCanonical()
+    }
+
     @discardableResult
     func setShuffleEnabled(_ enabled: Bool, currentIndex: Int) -> Bool {
         guard enabled != isShuffleEnabled else { return false }

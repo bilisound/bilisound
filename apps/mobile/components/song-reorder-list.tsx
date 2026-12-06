@@ -20,7 +20,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { Icon } from "~/components/icon";
 import { SongItem } from "~/components/song-item";
 import { useRawThemeValues } from "~/components/ui/gluestack-ui-provider/theme";
-import type { PlaylistTrack } from "~/features/playlist";
+import type { SongListItem } from "~/features/playlist";
 
 const ROW_HEIGHT = 64;
 const HANDLE_SIZE = 44;
@@ -28,13 +28,18 @@ const ROW_PADDING = 16;
 const MAX_SCROLL_SPEED = 1400;
 const IS_RTL = I18nManager.isRTL;
 
-interface PlaylistReorderListProps {
-  tracks: PlaylistTrack[];
-  header: ReactNode;
+interface SongReorderListProps<T> {
+  items: T[];
+  keyExtractor: (item: T) => string;
+  getSongData: (item: T) => SongListItem;
+  header?: ReactNode;
   bottomInset: number;
   disabled: boolean;
-  onReorder: (tracks: PlaylistTrack[]) => void;
+  /** 松手后调用；`items` 是移动后的完整列表 */
+  onReorder: (items: T[], from: number, to: number) => void;
   onDraggingChange: (dragging: boolean) => void;
+  /** 渲染在拖拽把手左侧的行内操作。把手必须保持在行尾，手势按行尾位置判定是否按在把手上 */
+  renderActions?: (item: T, index: number) => ReactNode;
 }
 
 interface Drag {
@@ -44,11 +49,11 @@ interface Drag {
   grabOffset: number;
 }
 
-function moveTrack(tracks: PlaylistTrack[], from: number, to: number) {
-  if (from === to) return tracks;
-  const reordered = tracks.slice();
-  const [track] = reordered.splice(from, 1);
-  reordered.splice(to, 0, track);
+function moveItem<T>(items: T[], from: number, to: number) {
+  if (from === to) return items;
+  const reordered = items.slice();
+  const [item] = reordered.splice(from, 1);
+  reordered.splice(to, 0, item);
   return reordered;
 }
 
@@ -57,14 +62,51 @@ const TrackRow = memo(function TrackRow({
   index,
   count,
   onMove,
+  actions,
 }: {
-  track: PlaylistTrack;
+  track: SongListItem;
   index: number;
   count: number;
   onMove?: (from: number, to: number) => void;
+  actions?: ReactNode;
 }) {
   const { colorValue } = useRawThemeValues();
   const keyboardEnabled = Platform.OS === "web" && !!onMove;
+
+  const handle = (
+    <View
+      accessible
+      tabIndex={keyboardEnabled ? 0 : undefined}
+      onKeyDown={
+        keyboardEnabled
+          ? event => {
+              const { altKey, key } = event.nativeEvent;
+              if (altKey && (key === "ArrowUp" || key === "ArrowDown")) {
+                event.preventDefault();
+                onMove?.(index, index + (key === "ArrowUp" ? -1 : 1));
+              }
+            }
+          : undefined
+      }
+      accessibilityRole="adjustable"
+      accessibilityLabel={`调整 ${track.title} 的顺序`}
+      accessibilityHint={Platform.OS === "web" ? "按住 Alt 和上下方向键移动曲目" : undefined}
+      aria-valuemin={1}
+      aria-valuemax={count}
+      aria-valuenow={index + 1}
+      accessibilityActions={[
+        { name: "decrement", label: "上移" },
+        { name: "increment", label: "下移" },
+      ]}
+      onAccessibilityAction={({ nativeEvent }) => {
+        onMove?.(index, index + (nativeEvent.actionName === "decrement" ? -1 : 1));
+      }}
+      className="web:cursor-grab web:touch-none web:select-none"
+      style={styles.handle}
+    >
+      <Icon name="fa6-solid:grip-lines" size={20} color={colorValue("--color-typography-700")} />
+    </View>
+  );
 
   return (
     <SongItem
@@ -72,71 +114,50 @@ const TrackRow = memo(function TrackRow({
       index={index + 1}
       interactive={false}
       trailing={
-        <View
-          accessible
-          tabIndex={keyboardEnabled ? 0 : undefined}
-          onKeyDown={
-            keyboardEnabled
-              ? event => {
-                  const { altKey, key } = event.nativeEvent;
-                  if (altKey && (key === "ArrowUp" || key === "ArrowDown")) {
-                    event.preventDefault();
-                    onMove?.(index, index + (key === "ArrowUp" ? -1 : 1));
-                  }
-                }
-              : undefined
-          }
-          accessibilityRole="adjustable"
-          accessibilityLabel={`调整 ${track.title} 的顺序`}
-          accessibilityHint={Platform.OS === "web" ? "按住 Alt 和上下方向键移动曲目" : undefined}
-          aria-valuemin={1}
-          aria-valuemax={count}
-          aria-valuenow={index + 1}
-          accessibilityActions={[
-            { name: "decrement", label: "上移" },
-            { name: "increment", label: "下移" },
-          ]}
-          onAccessibilityAction={({ nativeEvent }) => {
-            onMove?.(index, index + (nativeEvent.actionName === "decrement" ? -1 : 1));
-          }}
-          className="web:cursor-grab web:touch-none web:select-none"
-          style={styles.handle}
-        >
-          <Icon name="fa6-solid:grip-lines" size={20} color={colorValue("--color-typography-700")} />
-        </View>
+        actions ? (
+          <View style={styles.trailing}>
+            {actions}
+            {handle}
+          </View>
+        ) : (
+          handle
+        )
       }
     />
   );
 });
 
-export function PlaylistReorderList({
-  tracks,
+export function SongReorderList<T>({
+  items,
+  keyExtractor,
+  getSongData,
   header,
   bottomInset,
   disabled,
   onReorder,
   onDraggingChange,
-}: PlaylistReorderListProps) {
+  renderActions,
+}: SongReorderListProps<T>) {
   const { colorValue } = useRawThemeValues();
   const [preview, setPreview] = useState<{ from: number; to: number } | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const viewport = useAnimatedRef<View>();
-  const list = useAnimatedRef<FlatList<PlaylistTrack>>();
+  const list = useAnimatedRef<FlatList<T>>();
   const scrollOffset = useScrollOffset(list);
   const viewportHeight = useSharedValue(0);
   const pointerY = useSharedValue(0);
   const candidate = useSharedValue<Drag | null>(null);
   const activeDrag = useSharedValue<Drag | null>(null);
-  const count = tracks.length;
+  const count = items.length;
   const contentHeight = headerHeight + count * ROW_HEIGHT + bottomInset;
 
   const move = useCallback(
     (from: number, to: number) => {
       if (from !== to && to >= 0 && to < count && !disabled) {
-        onReorder(moveTrack(tracks, from, to));
+        onReorder(moveItem(items, from, to), from, to);
       }
     },
-    [count, disabled, onReorder, tracks],
+    [count, disabled, onReorder, items],
   );
 
   function liftTrack(from: number) {
@@ -288,11 +309,9 @@ export function PlaylistReorderList({
       },
     ],
   }));
-  const visibleTracks = useMemo(
-    () => (preview ? moveTrack(tracks, preview.from, preview.to) : tracks),
-    [preview, tracks],
-  );
-  const lifted = preview ? tracks[preview.from] : undefined;
+  const visibleItems = useMemo(() => (preview ? moveItem(items, preview.from, preview.to) : items), [preview, items]);
+  const lifted = preview ? items[preview.from] : undefined;
+  const liftedKey = lifted === undefined ? undefined : keyExtractor(lifted);
 
   // Keep the pan and floating row mounted when the source cell scrolls out of the render window.
   return (
@@ -306,8 +325,8 @@ export function PlaylistReorderList({
         >
           <Animated.FlatList
             ref={list}
-            data={visibleTracks}
-            keyExtractor={track => String(track.id)}
+            data={visibleItems}
+            keyExtractor={keyExtractor}
             getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: headerHeight + index * ROW_HEIGHT, index })}
             windowSize={7}
             scrollEnabled={!preview}
@@ -317,14 +336,20 @@ export function PlaylistReorderList({
               <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>{header}</View>
             }
             renderItem={({ item, index }) =>
-              item.id === lifted?.id ? (
+              keyExtractor(item) === liftedKey ? (
                 <View style={styles.placeholder} />
               ) : (
-                <TrackRow track={item} index={index} count={count} onMove={preview || disabled ? undefined : move} />
+                <TrackRow
+                  track={getSongData(item)}
+                  index={index}
+                  count={count}
+                  onMove={preview || disabled ? undefined : move}
+                  actions={renderActions?.(item, index)}
+                />
               )
             }
           />
-          {lifted && preview && (
+          {lifted !== undefined && preview && (
             <Animated.View
               pointerEvents="none"
               aria-hidden
@@ -332,7 +357,12 @@ export function PlaylistReorderList({
               importantForAccessibility="no-hide-descendants"
               style={[styles.overlay, { backgroundColor: colorValue("--color-background-50") }, overlayStyle]}
             >
-              <TrackRow track={lifted} index={preview.to} count={count} />
+              <TrackRow
+                track={getSongData(lifted)}
+                index={preview.to}
+                count={count}
+                actions={renderActions?.(lifted, preview.to)}
+              />
             </Animated.View>
           )}
         </Animated.View>
@@ -345,6 +375,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, minWidth: 0 },
   viewport: { flex: 1, overflow: "hidden" },
   handle: { width: HANDLE_SIZE, height: HANDLE_SIZE, alignItems: "center", justifyContent: "center" },
+  trailing: { flexDirection: "row", alignItems: "center" },
   placeholder: { height: ROW_HEIGHT },
   overlay: { position: "absolute", top: 0, left: 0, right: 0, borderRadius: 8 },
 });

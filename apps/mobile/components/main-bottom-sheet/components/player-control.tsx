@@ -1,7 +1,7 @@
-import React, { Dispatch, SetStateAction, useContext, useState } from "react";
-import { InsidePageContext } from "~/components/main-bottom-sheet/utils";
+import React, { useContext, useState } from "react";
+import { InsidePageContext, useCollapsePlayer } from "~/components/main-bottom-sheet/utils";
 import { useCurrentTrack } from "~/features/player";
-import { useActionSheetStore } from "~/components/main-bottom-sheet/stores";
+import { useActionSheetStore, useQueueEditorStore } from "~/components/main-bottom-sheet/stores";
 import { useBottomSheetStore } from "~/store/bottom-sheet";
 import { router } from "expo-router";
 import { View } from "react-native";
@@ -27,6 +27,8 @@ export function PlayerControl() {
   const close = useBottomSheetStore(state => state.close);
   const [closing, setClosing] = useState(false);
   const [value, setValue] = useState<"current" | "list">("current");
+  const setQueueEditing = useQueueEditorStore(state => state.setEditing);
+  const collapsePlayer = useCollapsePlayer();
   const { width, height } = useWindowSize();
   const { top, left, right, bottom } = useSafeAreaInsets();
 
@@ -37,6 +39,7 @@ export function PlayerControl() {
     if (!currentTrack) {
       return;
     }
+    setQueueEditing(false);
     if (isInsidePage) {
       router.replace(`/video/${currentTrack.extendedData?.id}`);
       return;
@@ -68,21 +71,7 @@ export function PlayerControl() {
       key={`${isHorizontal}`}
     >
       <View className={"absolute z-10"} style={{ left: 10 + left, top: 10 + top }}>
-        <LayoutButton
-          iconName={"fa6-solid:angle-down"}
-          aria-label={"收起播放器"}
-          onPress={() => {
-            if (isInsidePage) {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/");
-              }
-            } else {
-              close();
-            }
-          }}
-        />
+        <LayoutButton iconName={"fa6-solid:angle-down"} aria-label={"收起播放器"} onPress={collapsePlayer} />
       </View>
       <View className={"absolute z-10"} style={{ right: 10 + right, top: 10 + top }}>
         <LayoutButton
@@ -96,7 +85,13 @@ export function PlayerControl() {
       {/* 左侧：曲目图片 */}
       <TabsPrimitive.Root
         value={value}
-        onValueChange={setValue as Dispatch<SetStateAction<string>>}
+        onValueChange={next => {
+          setValue(next as "current" | "list");
+          if (next !== "list") {
+            // 离开播放队列标签时退出编辑模式，恢复底部面板的下拉关闭手势
+            setQueueEditing(false);
+          }
+        }}
         className={"flex-1 sm:flex-row"}
       >
         <View className={"items-center p-3 " + "sm:justify-center"}>

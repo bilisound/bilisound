@@ -497,42 +497,7 @@ public class BilisoundPlayerModule: Module {
                 print(
                     "\(BilisoundPlayerModule.TAG): User attempting to delete track at index \(index)"
                 )
-
-                // Validate index
-                guard index >= 0 && index < self.playerItems.count else {
-                    throw NSError(
-                        domain: "BilisoundPlayer", code: -1,
-                        userInfo: [NSLocalizedDescriptionKey: "Invalid index"])
-                }
-
-                // Remove the item
-                self.playerItems.remove(at: index)
-                self.playbackOrderManager.remove(indices: [index])
-
-                // If we're deleting the current track, handle it properly
-                if index == self.currentIndex {
-                    if self.playerItems.isEmpty {
-                        // If no tracks left, reset everything
-                        self.currentIndex = 0
-                        self.player?.replaceCurrentItem(with: nil)
-                    } else if index >= self.playerItems.count {
-                        // If we deleted the last track, move to the previous one
-                        self.currentIndex = self.playerItems.count - 1
-                        self.updatePlayerQueue()
-                    } else {
-                        // Keep the same index (it will now point to the next track)
-                        self.updatePlayerQueue()
-                    }
-                } else if index < self.currentIndex {
-                    // If we deleted a track before the current one, adjust the index
-                    self.currentIndex -= 1
-                    self.updatePlayerQueue()
-                } else {
-                    // For tracks after the current one, just update the queue
-                    self.updatePlayerQueue()
-                }
-
-                self.firePlaylistChangeEvent()
+                try self.removeTracks(at: [index])
                 promise.resolve()
             } catch {
                 promise.reject(
@@ -550,61 +515,36 @@ public class BilisoundPlayerModule: Module {
                         domain: "BilisoundPlayer", code: -1,
                         userInfo: [NSLocalizedDescriptionKey: "Invalid JSON format"])
                 }
-
-                // Sort unique indices in descending order to avoid index shifting problems
-                let sortedIndices = Array(Set(indices)).sorted(by: >)
-
-                // Validate all indices first
-                for index in sortedIndices {
-                    guard index >= 0 && index < self.playerItems.count else {
-                        throw NSError(
-                            domain: "BilisoundPlayer", code: -1,
-                            userInfo: [NSLocalizedDescriptionKey: "Invalid index: \(index)"])
-                    }
-                }
-
-                // Keep track of whether we need to adjust currentIndex
-                var currentIndexAdjustment = 0
-                var deletedCurrentTrack = false
-
-                // Remove items from highest index to lowest
-                for index in sortedIndices {
-                    self.playerItems.remove(at: index)
-
-                    if index == self.currentIndex {
-                        deletedCurrentTrack = true
-                    } else if index < self.currentIndex {
-                        currentIndexAdjustment += 1
-                    }
-                }
-                self.playbackOrderManager.remove(indices: sortedIndices)
-
-                // Handle current index adjustment
-                if deletedCurrentTrack {
-                    if self.playerItems.isEmpty {
-                        // If no tracks left, reset everything
-                        self.currentIndex = 0
-                        self.player?.replaceCurrentItem(with: nil)
-                    } else if self.currentIndex >= self.playerItems.count {
-                        // If we deleted the last track(s), move to the last available track
-                        self.currentIndex = self.playerItems.count - 1
-                        self.updatePlayerQueue()
-                    } else {
-                        // Keep the same index (it will now point to the next track)
-                        self.updatePlayerQueue()
-                    }
-                } else {
-                    // Adjust current index based on how many tracks were deleted before it
-                    self.currentIndex -= currentIndexAdjustment
-                    self.updatePlayerQueue()
-                }
-
-                self.firePlaylistChangeEvent()
+                try self.removeTracks(at: indices)
                 promise.resolve()
             } catch {
                 promise.reject(
                     "PLAYER_ERROR", "Failed to delete tracks: \(error.localizedDescription)")
             }
+        }
+
+        AsyncFunction("moveTrack") { (from: Int, to: Int, promise: Promise) in
+            print("\(BilisoundPlayerModule.TAG): User attempting to move track from \(from) to \(to)")
+            guard self.playerItems.indices.contains(from), self.playerItems.indices.contains(to) else {
+                promise.reject("PLAYER_ERROR", "Failed to move track: Invalid index")
+                return
+            }
+            guard from != to else {
+                promise.resolve()
+                return
+            }
+
+            let currentToken = self.playbackOrderManager.occurrenceToken(at: self.currentIndex)
+            let item = self.playerItems.remove(at: from)
+            self.playerItems.insert(item, at: to)
+            self.playbackOrderManager.move(from: from, to: to)
+            if let currentToken = currentToken,
+                let currentIndex = self.playbackOrderManager.canonicalIndex(for: currentToken)
+            {
+                self.currentIndex = currentIndex
+            }
+            self.syncUpcomingItems()
+            promise.resolve()
         }
 
         AsyncFunction("clearQueue") { (promise: Promise) in
@@ -738,7 +678,12 @@ public class BilisoundPlayerModule: Module {
                 promise.resolve(false)
                 return
             }
-            promise.resolve(self.playbackOrderManager.setPlaybackOrder(order))
+            let applied = self.playbackOrderManager.setPlaybackOrder(order)
+            if applied {
+                // 播放顺序就是队列的展示顺序，通知 usePlaybackOrder 重新读取
+                self.firePlaylistChangeEvent()
+            }
+            promise.resolve(applied)
         }
 
         AsyncFunction("saveFile") { (path: String, mimeType: String, replaceName: String?, promise: Promise) in
@@ -843,6 +788,86 @@ public class BilisoundPlayerModule: Module {
         // Update player queue starting from the target index
         self.updatePlayerQueue()
         self.player?.seek(to: .zero)
+    }
+
+    /// 删除指定的 canonical 曲目。
+    ///
+    /// 删除当前曲目时，切到播放顺序中排在它后面、且没有被删除的第一首；它后面没有了，
+    /// 就切到它前面最近的一首，播放/暂停状态保持不变。没有删除当前曲目时不替换正在播放的
+    /// item，避免打断播放。全部删除时清空队列。
+    private func removeTracks(at indices: [Int]) throws {
+        let removing = Set(indices)
+        guard removing.allSatisfy({ playerItems.indices.contains($0) }) else {
+            throw NSError(
+                domain: "BilisoundPlayer", code: -1,
+                userInfo: [NSLocalizedDescriptionKey: "Invalid index"])
+        }
+        guard !removing.isEmpty else { return }
+
+        if removing.count == playerItems.count {
+            player?.pause()
+            playerItems.removeAll()
+            playbackOrderManager.reset(size: 0)
+            currentIndex = 0
+            player?.replaceCurrentItem(with: nil)
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            firePlaylistChangeEvent()
+            // currentItem 变为 nil 时 KVO 观察者不会发事件，这里补发，让 JS 侧刷新当前曲目
+            sendEvent("onTrackChange", [:])
+            return
+        }
+
+        var targetToken: Int?
+        if removing.contains(currentIndex) {
+            let order = playbackOrderManager.playbackOrder()
+            let position = order.firstIndex(of: currentIndex) ?? -1
+            let target =
+                order[(position + 1)...].first(where: { !removing.contains($0) })
+                ?? order[..<max(position, 0)].last(where: { !removing.contains($0) })
+            targetToken = target.flatMap { playbackOrderManager.occurrenceToken(at: $0) }
+        }
+        let currentToken = playbackOrderManager.occurrenceToken(at: currentIndex)
+
+        for index in removing.sorted(by: >) {
+            playerItems.remove(at: index)
+        }
+        playbackOrderManager.remove(indices: Array(removing))
+
+        if let targetToken = targetToken,
+            let target = playbackOrderManager.canonicalIndex(for: targetToken)
+        {
+            try jumpToTrack(at: target)
+            return
+        }
+        if let currentToken = currentToken,
+            let index = playbackOrderManager.canonicalIndex(for: currentToken)
+        {
+            currentIndex = index
+        }
+        syncUpcomingItems()
+    }
+
+    /// 只重建当前曲目之后的 AVQueuePlayer 队列，不替换正在播放的 item，避免打断播放。
+    private func syncUpcomingItems() {
+        guard let player = player else { return }
+        guard playerItems.indices.contains(currentIndex),
+            let currentItem = player.currentItem,
+            currentItem === playerItems[currentIndex]
+        else {
+            updatePlayerQueue()
+            return
+        }
+
+        for item in player.items() where item !== currentItem {
+            player.remove(item)
+        }
+        var lastItem = currentItem
+        for item in playerItems[(currentIndex + 1)...] {
+            guard player.canInsert(item, after: lastItem) else { continue }
+            player.insert(item, after: lastItem)
+            lastItem = item
+        }
+        firePlaylistChangeEvent()
     }
 
     private func updatePlayerQueue() {

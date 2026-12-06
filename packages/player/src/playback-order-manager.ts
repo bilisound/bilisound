@@ -107,6 +107,29 @@ export class PlaybackOrderManager {
     this.reindexPlaybackOrder();
   }
 
+  /**
+   * Moves one canonical occurrence to `to` (its final index).
+   *
+   * Playback order is stored as occurrence tokens, so the shuffled order follows the
+   * moved occurrence without any extra bookkeeping.
+   */
+  move(from: number, to: number): void {
+    const size = this.canonicalTokens.length;
+    if (!Number.isInteger(from) || from < 0 || from >= size) {
+      throw new RangeError("Move index is outside the canonical queue");
+    }
+    if (!Number.isInteger(to) || to < 0 || to >= size) {
+      throw new RangeError("Move target is outside the canonical queue");
+    }
+    if (from === to) {
+      return;
+    }
+
+    const [token] = this.canonicalTokens.splice(from, 1);
+    this.canonicalTokens.splice(to, 0, token!);
+    this.reindexCanonical();
+  }
+
   setShuffleEnabled(enabled: boolean, currentIndex: number): boolean {
     if (enabled === this.shuffleEnabled) {
       return false;

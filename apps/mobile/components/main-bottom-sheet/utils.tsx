@@ -1,11 +1,34 @@
-import React, { createContext, useEffect } from "react";
+import React, { createContext, useContext, useEffect } from "react";
 import type { TrackData } from "~/features/player";
 import { PLACEHOLDER_AUDIO } from "~/constants/playback";
 import { useBottomSheetStore } from "~/store/bottom-sheet";
 import { router } from "expo-router";
 import { BackHandler, Platform } from "react-native";
+import { useQueueEditorStore } from "./stores";
 
 export const InsidePageContext = createContext(false);
+
+/**
+ * 收起播放器：底部面板中关闭面板，独立页面（`/current`）中返回上一页。
+ */
+export function useCollapsePlayer() {
+  const isInsidePage = useContext(InsidePageContext);
+  const close = useBottomSheetStore(state => state.close);
+  const setQueueEditing = useQueueEditorStore(state => state.setEditing);
+
+  return () => {
+    setQueueEditing(false);
+    if (!isInsidePage) {
+      close();
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
+  };
+}
 
 export function isLoading(activeTrack: TrackData | null | undefined, duration: number) {
   return activeTrack?.uri === PLACEHOLDER_AUDIO || duration <= 0;
