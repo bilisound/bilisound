@@ -6,7 +6,7 @@ import { moveQueueTrack, QueueChangedError, removeQueueTrack } from "~/features/
 import type { SongListItem } from "~/features/playlist";
 import { FlashList } from "@shopify/flash-list";
 import { useBottomSheetScrollableCreator } from "@gorhom/bottom-sheet";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import Toast from "react-native-toast-message";
 import { SongItem } from "~/components/song-item";
 import { SongReorderList } from "~/components/song-reorder-list";
@@ -121,7 +121,7 @@ export function PlayerQueueList() {
 
   return (
     <View className={"pb-2 md:py-0 flex-1"}>
-      <View style={styles.toolbar}>
+      <View className="flex-row items-center justify-between px-4 h-11">
         <Text className="text-sm text-typography-500">{`共 ${entries.length} 首`}</Text>
         <LayoutButton
           iconName={editing ? "fa6-solid:check" : "fa6-solid:pen"}
@@ -169,14 +169,3 @@ export function PlayerQueueList() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  toolbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingLeft: 16,
-    paddingRight: 16,
-    height: 44,
-  },
-});
