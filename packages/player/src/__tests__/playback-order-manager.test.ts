@@ -66,6 +66,38 @@ describe("PlaybackOrderManager", () => {
     expect(new Set(collectPlaybackOrder(manager, currentIndex)).size).toBe(3);
   });
 
+  it("keeps the shuffled order attached to occurrences when moving a track", () => {
+    const manager = new PlaybackOrderManager(() => 0);
+    manager.reset(5, 3);
+    manager.setShuffleEnabled(true, 3);
+    const tokens = [0, 1, 2, 3, 4].map(index => manager.getOccurrenceToken(index)!);
+    const orderAsTokens = manager.getPlaybackOrder().map(index => tokens[index]);
+
+    manager.move(1, 3);
+
+    expect([0, 1, 2, 3, 4].map(index => manager.getOccurrenceToken(index))).toEqual([
+      tokens[0],
+      tokens[2],
+      tokens[3],
+      tokens[1],
+      tokens[4],
+    ]);
+    expect(manager.getPlaybackOrder().map(index => manager.getOccurrenceToken(index))).toEqual(orderAsTokens);
+    expect(manager.getCanonicalIndex(tokens[3]!)).toBe(2);
+  });
+
+  it("moves canonical neighbors when shuffle is disabled", () => {
+    const manager = new PlaybackOrderManager(() => 0);
+    manager.reset(4, 0);
+    const moved = manager.getOccurrenceToken(3)!;
+
+    manager.move(3, 0);
+
+    expect(manager.getCanonicalIndex(moved)).toBe(0);
+    expect(manager.getPlaybackOrder()).toEqual([0, 1, 2, 3]);
+    expect(() => manager.move(0, 4)).toThrow(RangeError);
+  });
+
   it("returns canonical neighbors when shuffle is disabled", () => {
     const manager = new PlaybackOrderManager(() => 0);
     manager.reset(3, 1);

@@ -727,42 +727,32 @@ class BilisoundPlayerModule : Module() {
             }
         }
 
+        // 删除与移动直接作用在服务内的 player 上（与 replaceTrack 相同）：
+        // 随机播放顺序要和队列在同一次调用里同步更新，事件发出时 getPlaybackOrder() 才不会读到旧顺序。
         AsyncFunction("deleteTrack") { index: Int, promise: Promise ->
-            withController(promise, "PLAYER_ERROR", "无法删除指定曲目") { controller ->
+            withController(promise, "PLAYER_ERROR", "无法删除指定曲目") { _ ->
                 Log.d(TAG, "用户尝试删除曲目。被删除 index: $index")
-
-                // 验证所有索引是否有效
-                if (index < 0 || index >= controller.mediaItemCount) {
-                    throw IllegalArgumentException("无效的索引: $index")
-                }
-
-                controller.removeMediaItem(index)
-
+                BilisoundPlaybackService.removeMediaItems(setOf(index))
                 promise.resolve()
                 firePlaylistChangeEvent()
             }
         }
 
         AsyncFunction("deleteTracks") { jsonContent: String, promise: Promise ->
-            withController(promise, "PLAYER_ERROR", "无法删除指定曲目") { controller ->
+            withController(promise, "PLAYER_ERROR", "无法删除指定曲目") { _ ->
                 Log.d(TAG, "用户尝试删除多个曲目。接收内容: $jsonContent")
                 val jsonArray = JSONArray(jsonContent)
+                val indices = (0 until jsonArray.length()).map { jsonArray.getInt(it) }.toSet()
+                BilisoundPlaybackService.removeMediaItems(indices)
+                promise.resolve()
+                firePlaylistChangeEvent()
+            }
+        }
 
-                val indices = mutableSetOf<Int>()
-                for (i in 0 until jsonArray.length()) {
-                    indices.add(jsonArray.getInt(i))
-                }
-
-                // 验证所有索引有效后，从大到小删除，避免索引位移。
-                val invalidIndex = indices.find { it < 0 || it >= controller.mediaItemCount }
-                if (invalidIndex != null) {
-                    throw IllegalArgumentException("无效的索引: $invalidIndex")
-                }
-                val sortedIndices = indices.sortedDescending()
-                for (index in sortedIndices) {
-                    controller.removeMediaItem(index)
-                }
-
+        AsyncFunction("moveTrack") { from: Int, to: Int, promise: Promise ->
+            withController(promise, "PLAYER_ERROR", "无法移动指定曲目") { _ ->
+                Log.d(TAG, "用户尝试移动曲目。from: $from, to: $to")
+                BilisoundPlaybackService.moveMediaItem(from, to)
                 promise.resolve()
                 firePlaylistChangeEvent()
             }
@@ -861,7 +851,12 @@ class BilisoundPlayerModule : Module() {
             withController(promise, "SET_PLAYBACK_ORDER_ERROR", "无法设置播放顺序") { _ ->
                 val jsonArray = JSONArray(orderJson)
                 val order = IntArray(jsonArray.length()) { jsonArray.getInt(it) }
-                promise.resolve(BilisoundPlaybackService.setPlaybackOrder(order))
+                val applied = BilisoundPlaybackService.setPlaybackOrder(order)
+                promise.resolve(applied)
+                if (applied) {
+                    // 播放顺序就是队列的展示顺序，通知 usePlaybackOrder 重新读取
+                    firePlaylistChangeEvent()
+                }
             }
         }
 

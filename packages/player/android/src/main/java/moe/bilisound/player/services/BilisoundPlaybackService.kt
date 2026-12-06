@@ -85,6 +85,62 @@ class BilisoundPlaybackService : MediaSessionService() {
             return replacingCurrentItem
         }
 
+        /**
+         * 把 [from] 处的曲目移动到 [to]（移动后的最终位置），不打断当前曲目的播放。
+         *
+         * Media3 移动条目时沿用原来的 ShuffleOrder，而其中记录的是 canonical index，
+         * 移动后会指向别的曲目，所以这里要同步重映射播放顺序。
+         */
+        fun moveMediaItem(from: Int, to: Int) {
+            val player = checkNotNull(activePlayer) { "Playback service is not ready" }
+            require(from in 0 until player.mediaItemCount) { "Invalid media item index: $from" }
+            require(to in 0 until player.mediaItemCount) { "Invalid target index: $to" }
+            if (from == to) {
+                return
+            }
+
+            val playbackOrder = checkNotNull(activePlaybackOrder) { "Playback order is not ready" }
+            player.moveMediaItem(from, to)
+            // move() 会通过 onOrderChanged 更新 activePlaybackOrder
+            player.setShuffleOrder(playbackOrder.move(from, from + 1, to))
+        }
+
+        /**
+         * 删除指定的 canonical 曲目。
+         *
+         * 删除当前曲目时，先切到播放顺序中排在它后面、且没有被删除的第一首；它后面没有了，
+         * 就切到它前面最近的一首。先切歌再删除，播放器只会产生一次切歌，播放意图保持不变。
+         * 全部删除时清空队列。
+         */
+        fun removeMediaItems(indices: Set<Int>) {
+            val player = checkNotNull(activePlayer) { "Playback service is not ready" }
+            val count = player.mediaItemCount
+            indices.find { it !in 0 until count }?.let {
+                throw IllegalArgumentException("Invalid media item index: $it")
+            }
+            if (indices.isEmpty()) {
+                return
+            }
+            if (indices.size == count) {
+                setMediaItems(emptyList(), 0, 0, false)
+                return
+            }
+
+            val currentIndex = player.currentMediaItemIndex
+            if (currentIndex in indices) {
+                val order = getPlaybackOrder().toList()
+                val position = order.indexOf(currentIndex)
+                val target = order.drop(position + 1).firstOrNull { it !in indices }
+                    ?: order.take(position.coerceAtLeast(0)).last { it !in indices }
+                if (player.playbackState == Player.STATE_ENDED) {
+                    // 播放已经结束时不要因为删除曲目而自动开始播放下一首
+                    player.pause()
+                }
+                player.seekTo(target, 0)
+            }
+            indices.sortedDescending().forEach { player.removeMediaItem(it) }
+        }
+
         fun setMediaItems(
             mediaItems: List<MediaItem>,
             startIndex: Int,

@@ -442,40 +442,66 @@ class BilisoundPlayerModuleWeb extends NativeModule<EventListFunc> implements Bi
   }
 
   async deleteTrack(index: number) {
-    this.assertInRange(index);
-    const currentToken = this.playbackOrderManager.getOccurrenceToken(this.index);
-    const deletingCurrent = index === this.index;
-    this.trackData.splice(index, 1);
-    this.playbackOrderManager.remove([index]);
-
-    if (this.trackData.length === 0) {
-      await this.clear();
-    } else if (deletingCurrent) {
-      await this.setCurrent(Math.min(index, this.trackData.length - 1));
-    } else if (currentToken !== undefined) {
-      this.index = this.playbackOrderManager.getCanonicalIndex(currentToken);
-    }
-    this.emitQueueChange();
+    return this.deleteTracks([index]);
   }
 
+  /**
+   * 删除当前曲目时，切到播放顺序中排在它后面、且没有被删除的第一首；
+   * 它后面没有了，就切到它前面最近的一首。全部删除时清空队列。
+   */
   async deleteTracks(indexesJson: number[]) {
     const indexes = [...new Set(indexesJson)].sort((a, b) => b - a);
     const invalidIndex = indexes.find(index => index < 0 || index >= this.trackData.length);
     if (invalidIndex !== undefined) {
       throw new Error("非法的索引值");
     }
+    if (indexes.length === 0) {
+      return;
+    }
 
+    const removing = new Set(indexes);
     const currentToken = this.playbackOrderManager.getOccurrenceToken(this.index);
-    const deletingCurrent = indexes.includes(this.index);
-    const previousIndex = this.index;
+    let targetToken: number | undefined;
+    if (removing.has(this.index)) {
+      const order = this.playbackOrderManager.getPlaybackOrder();
+      const position = order.indexOf(this.index);
+      const target =
+        order.slice(position + 1).find(index => !removing.has(index)) ??
+        order
+          .slice(0, Math.max(position, 0))
+          .reverse()
+          .find(index => !removing.has(index));
+      targetToken = target === undefined ? undefined : this.playbackOrderManager.getOccurrenceToken(target);
+    }
+
     this.trackData = deleteItems(this.trackData, indexes);
     this.playbackOrderManager.remove(indexes);
 
     if (this.trackData.length === 0) {
       await this.clear();
-    } else if (deletingCurrent) {
-      await this.setCurrent(Math.min(previousIndex, this.trackData.length - 1));
+      this.emitQueueChange();
+      this.emitCurrentChange();
+      return;
+    }
+    if (targetToken !== undefined) {
+      await this.setCurrent(this.playbackOrderManager.getCanonicalIndex(targetToken));
     } else if (currentToken !== undefined) {
+      this.index = this.playbackOrderManager.getCanonicalIndex(currentToken);
+    }
+    this.emitQueueChange();
+  }
+
+  async moveTrack(from: number, to: number) {
+    this.assertInRange(from);
+    this.assertInRange(to);
+    if (from === to) {
+      return;
+    }
+    const currentToken = this.playbackOrderManager.getOccurrenceToken(this.index);
+    const [track] = this.trackData.splice(from, 1);
+    this.trackData.splice(to, 0, track!);
+    this.playbackOrderManager.move(from, to);
+    if (currentToken !== undefined) {
       this.index = this.playbackOrderManager.getCanonicalIndex(currentToken);
     }
     this.emitQueueChange();

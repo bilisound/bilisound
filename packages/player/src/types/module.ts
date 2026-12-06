@@ -44,6 +44,7 @@ export interface BilisoundPlayerModuleInterface {
   replaceTrack(index: number, trackDataJson: string | TrackData): Promise<void>;
   deleteTrack(index: number): Promise<void>;
   deleteTracks(indexesJson: string | number[]): Promise<void>;
+  moveTrack(from: number, to: number): Promise<void>;
   clearQueue(): Promise<void>;
   setQueue(trackDatasJson: string | TrackData[], beginIndex: number): Promise<void>;
   setQueueWithOptions(
