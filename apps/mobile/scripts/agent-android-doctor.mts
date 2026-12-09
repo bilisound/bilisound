@@ -136,7 +136,25 @@ function main() {
   }
 
   console.log("\nAndroid dev client looks fresh for committed native-sensitive changes.");
+  console.log(NEXT_STEPS);
 }
+
+// 进入业务主界面途中反复踩到的坑。只在 doctor 通过后打印，供下一步操作参考。
+const NEXT_STEPS = `
+Next:
+  pnpm -C apps/mobile run agent:android:metro   # adb reverse + agent-device metro prepare (note the printed pid)
+  pnpm -C apps/mobile run agent:android:open    # relaunch ${androidPackage} in session bilisound-tablet
+Known traps:
+  - Use this dev client, never Expo Go (SDK/bundle mismatch makes results meaningless).
+  - DEVICE_IN_USE: reuse the session named in the error instead of taking the device over.
+  - First screen is the dev-client server list: pick "Bilisound Dev" at http://127.0.0.1:8081.
+    The app is ready once the tabs 歌单 / 查询 / 设置 are visible.
+  - Empty snapshot -i, or only ComposeView / Tools in the raw tree: the dev-client "Tools button"
+    overlay hides the app. Turn it off once in the Expo dev menu; no project config disables it.
+  - snapshot -i proves structure only. Images, layout, landscape, safe area and style migrations
+    need screenshots (write them under .temp/).
+  - A change that "does not take effect": run agent:metro:check-bundle before debugging the code.
+  - When done: kill the metro pid and delete apps/mobile/.agent-device/.`;
 
 try {
   main();

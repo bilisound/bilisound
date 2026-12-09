@@ -24,7 +24,7 @@ import { useRawThemeValues } from "~/components/ui/gluestack-ui-provider/theme";
 import { Heading } from "~/components/ui/heading";
 import { TextField, TextFieldAction } from "~/components/ui-next";
 import { Text } from "~/components/ui/text";
-import { getQueueOwnerPlaylistId, usePlaylistPlayer } from "~/features/playback";
+import { getQueueOwnerPlaylistId, invalidateQueueOwnership, usePlaylistPlayer } from "~/features/playback";
 import { useConfirm } from "~/hooks/useConfirm";
 import { useTabSafeAreaInsets } from "~/hooks/useTabSafeAreaInsets";
 import { useWindowSize } from "~/hooks/useWindowSize";
@@ -37,7 +37,6 @@ import {
   type Playlist,
   type PlaylistTrack,
 } from "~/features/playlist";
-import { usePlaylistOnQueue } from "~/storage/playlist";
 import log from "~/utils/logger";
 
 interface ReorderDraft {
@@ -61,7 +60,6 @@ export default function Page() {
   const isFocused = useIsFocused();
   const playlistId = Number(id);
   const queryClient = useQueryClient();
-  const [, setPlaylistOnQueue] = usePlaylistOnQueue();
 
   const { data: metaRaw, refetch: metaRefetch } = useQuery({
     queryKey: [`playlist_meta_${id}`],
@@ -138,7 +136,7 @@ export default function Page() {
       reorderPlaylistDetail(playlistId, orderedIds),
     onSuccess: async (_, { playlistId }) => {
       if (getQueueOwnerPlaylistId() === playlistId) {
-        setPlaylistOnQueue(undefined);
+        invalidateQueueOwnership();
       }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [`playlist_detail_${playlistId}`] }),

@@ -1,7 +1,7 @@
 import { eq, isNull, sql } from "drizzle-orm";
 import * as FileSystem from "expo-file-system/legacy";
 
-import log from "../logger";
+import log from "~/utils/logger";
 
 import {
   LEGACY_PLAYLIST_INDEX_KEY,

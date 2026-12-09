@@ -5,8 +5,15 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/*", "build/*"]
     },
-    "lint": {},
-    "test": {},
-    "cleanup": {}
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "cleanup": {},
+    "typecheck": {
+      "dependsOn": ["^build"]
+    }
   }
 }

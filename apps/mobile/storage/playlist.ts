@@ -1,3 +1,5 @@
+// 播放上下文（队列隶属歌单、单曲循环恢复标记）和歌单库迁移状态的 MMKV 存储，不是歌单 CRUD；
+// 歌单 CRUD 在 storage/sqlite/playlist.ts。
 import { createMMKV, useMMKVBoolean, useMMKVObject } from "react-native-mmkv";
 
 export interface PlaylistQueueOwner {
