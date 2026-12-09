@@ -73,6 +73,16 @@ const uiNextImports = {
   ],
 };
 
+const migrationImports = {
+  paths: [
+    {
+      name: "~/storage/sqlite/schema",
+      message:
+        "Historical migration steps must use SQL frozen at their version; the live Drizzle schema gains columns that do not exist yet at that step.",
+    },
+  ],
+};
+
 // 只检查 RN 组件（大写开头）；<pre> 等 DOM 元素只在 Web 分支里渲染。
 const NATIVE_CLASS_NAME = "JSXOpeningElement[name.name=/^[A-Z]/] > JSXAttribute[name.name='className']";
 const nativeUnsupportedClasses = {
@@ -157,6 +167,11 @@ module.exports = defineConfig([
     files: ["store/**/*.{ts,tsx}"],
     ignores: TEST_FILES,
     rules: { "no-restricted-imports": restrictImports(allSourceImports, storeImports) },
+  },
+  {
+    files: ["utils/migration/**/*.{ts,tsx}"],
+    ignores: TEST_FILES,
+    rules: { "no-restricted-imports": restrictImports(allSourceImports, migrationImports) },
   },
   {
     // 顶层 import / export 会把它变成模块，`declare module "*.png"` 随之失去全局效果。

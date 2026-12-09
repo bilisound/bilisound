@@ -122,6 +122,54 @@ function migratedColumns(tableName: string): ColumnShape[] {
 describe("native playlist database migration", () => {
   // main.ts 打开了 drizzle 的 query logger
   beforeAll(() => jest.spyOn(console, "log").mockImplementation(() => {}));
+  // 每个用例都重新打开一个空的内存数据库和空的 MMKV
+  beforeEach(() => jest.resetModules());
+
+  it("upgrades populated legacy MMKV playlists through every step", async () => {
+    const { playlistStorage, PLAYLIST_DB_VERSION, LEGACY_PLAYLIST_INDEX_KEY, LEGACY_PLAYLIST_ITEM_KEY_PREFIX } =
+      jest.requireActual("~/storage/playlist");
+    const { handlePlaylist } = jest.requireActual("~/utils/migration/playlist");
+    const item = (bvid: string, imgUrl: string) => ({
+      author: "author",
+      bvid,
+      duration: 60,
+      episode: 1,
+      title: bvid,
+      imgUrl,
+    });
+    playlistStorage.set(
+      LEGACY_PLAYLIST_INDEX_KEY,
+      JSON.stringify([
+        { id: "a", title: "Old A", color: "#ff0000", amount: 2 },
+        { id: "b", title: "Old B", color: "#00ff00", amount: 0 },
+      ]),
+    );
+    playlistStorage.set(
+      LEGACY_PLAYLIST_ITEM_KEY_PREFIX + "a",
+      JSON.stringify([item("BV1", "https://i0.hdslb.com/1.jpg"), item("BV2", "https://i0.hdslb.com/2.jpg")]),
+    );
+    playlistStorage.set(LEGACY_PLAYLIST_ITEM_KEY_PREFIX + "b", "[]");
+
+    await handlePlaylist();
+
+    expect(playlistStorage.getNumber(PLAYLIST_DB_VERSION)).toBe(5);
+    expect(playlistStorage.getString(LEGACY_PLAYLIST_INDEX_KEY)).toBeUndefined();
+    expect(playlistStorage.getString(LEGACY_PLAYLIST_ITEM_KEY_PREFIX + "a")).toBeUndefined();
+    expect(mockSqlite.prepare("SELECT title, color, amount, img_url FROM playlist_meta ORDER BY id").all()).toEqual([
+      { title: "Old A", color: "#ff0000", amount: 2, img_url: "https://i0.hdslb.com/1.jpg" },
+      { title: "Old B", color: "#00ff00", amount: 0, img_url: null },
+    ]);
+    expect(
+      mockSqlite
+        .prepare(
+          `SELECT m.title AS playlist, d.bvid FROM playlist_detail d JOIN playlist_meta m ON m.id = d.playlist_id ORDER BY d.id`,
+        )
+        .all(),
+    ).toEqual([
+      { playlist: "Old A", bvid: "BV1" },
+      { playlist: "Old A", bvid: "BV2" },
+    ]);
+  });
 
   it("creates every table in schema.ts with matching columns on a fresh install", async () => {
     const schema = jest.requireActual("~/storage/sqlite/schema");
