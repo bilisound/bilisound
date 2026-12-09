@@ -20,3 +20,4 @@ Third-party Bilibili audio client. pnpm monorepo:
 - Temporary files (screenshots, logs, bundles) go in `.temp/`, not `/tmp`.
 - Device debugging starts with `pnpm -C apps/mobile run agent:android:doctor`.
 - Android builds need JDK 21. Commits follow Conventional Commits.
+- `agent-doc/devlogs/` is a frozen history of past changes, not current behaviour: do not read or search it unless the user asks you to research past work.
