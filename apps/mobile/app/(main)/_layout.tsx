@@ -1,6 +1,14 @@
 import { Tabs, TabList, TabTrigger, TabSlot, TabTriggerSlotProps } from "expo-router/ui";
 import { Text } from "~/components/ui/text";
-import { ActivityIndicator, View, type ViewInstance, Pressable, Platform, StyleSheet } from "react-native";
+import {
+  ActivityIndicator,
+  View,
+  type PressableStateCallbackType,
+  type ViewInstance,
+  Pressable,
+  Platform,
+  StyleSheet,
+} from "react-native";
 import React from "react";
 import { TabSafeAreaContext } from "~/hooks/useTabSafeAreaInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +26,9 @@ import { convertToHTTPS } from "~/utils/string";
 import { router } from "expo-router";
 import { useWindowSize } from "~/hooks/useWindowSize";
 import { IS_ANDROID_RIPPLE_ENABLED } from "~/constants/platform";
+
+// react-native-web 会在 Pressable 状态里额外提供 hovered；RN 的类型里没有它。
+type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
 
 type TabTriggerChildProps = Omit<TabTriggerSlotProps, "ref"> & {
   iconName: string;
@@ -141,7 +152,7 @@ function CurrentPlayingTablet() {
           <View style={styles.cptSmallPlayContainer}>
             <ButtonOuter>
               <Pressable
-                style={({ pressed, hovered }) => [
+                style={({ pressed, hovered }: WebPressableState) => [
                   styles.cptPlayButton,
                   !IS_ANDROID_RIPPLE_ENABLED && hovered && { backgroundColor: colorValue("--color-background-100") },
                   !IS_ANDROID_RIPPLE_ENABLED && pressed && { backgroundColor: colorValue("--color-background-200") },
@@ -168,7 +179,7 @@ function CurrentPlayingTablet() {
           </View>
           <View style={styles.cptArtworkContainer}>
             <Pressable
-              style={({ pressed, hovered }) => [
+              style={({ pressed, hovered }: WebPressableState) => [
                 styles.cptArtworkButton,
                 hovered && { backgroundColor: colorValue("--color-background-0", 0.5) },
                 pressed && { backgroundColor: colorValue("--color-background-0") },
@@ -201,7 +212,7 @@ function CurrentPlayingTablet() {
           <View style={styles.cptWidePlayContainer}>
             <ButtonOuter style={styles.cptWideButtonOuter}>
               <Pressable
-                style={({ pressed, hovered }) => [
+                style={({ pressed, hovered }: WebPressableState) => [
                   styles.cptWidePlayButton,
                   !IS_ANDROID_RIPPLE_ENABLED && hovered && { backgroundColor: colorValue("--color-background-100") },
                   !IS_ANDROID_RIPPLE_ENABLED && pressed && { backgroundColor: colorValue("--color-background-200") },
@@ -266,7 +277,7 @@ function CurrentPlaying() {
       </Pressable>
       <ButtonOuter style={styles.cpButtonOuter}>
         <Pressable
-          style={({ pressed, hovered }) => [
+          style={({ pressed, hovered }: WebPressableState) => [
             styles.cpPlayButton,
             !IS_ANDROID_RIPPLE_ENABLED && hovered && { backgroundColor: colorValue("--color-background-100") },
             !IS_ANDROID_RIPPLE_ENABLED && pressed && { backgroundColor: colorValue("--color-background-200") },

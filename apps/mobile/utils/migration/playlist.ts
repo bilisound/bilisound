@@ -1,7 +1,7 @@
-import { eq, isNull, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import * as FileSystem from "expo-file-system/legacy";
 
-import log from "../logger";
+import log from "~/utils/logger";
 
 import {
   LEGACY_PLAYLIST_INDEX_KEY,
@@ -12,7 +12,9 @@ import {
   playlistStorage,
 } from "~/storage/playlist";
 import { db } from "~/storage/sqlite/main";
-import { playlistDetail, playlistMeta } from "~/storage/sqlite/schema";
+
+// 每个历史步骤只用当时版本的 SQL：这里不能引用 ~/storage/sqlite/schema（ESLint 会拦），
+// 否则 schema 一加列，旧步骤就会读写还不存在的列。
 
 const PLAYLIST_V0_BACKUP_URI = FileSystem.documentDirectory + "migration_backup/playlist_v0";
 
@@ -85,10 +87,9 @@ export async function handlePlaylist() {
         // 遍历歌单 index，插入到 SQLite 中，并处理歌单列表
         index.forEach(e => {
           log.info(`正在迁移歌单「${e.title}」……`);
-          const { lastInsertRowId: playlistId } = tx
-            .insert(playlistMeta)
-            .values({ title: e.title, color: e.color, amount: e.amount })
-            .run();
+          const { lastInsertRowId: playlistId } = tx.run(
+            sql`INSERT INTO \`playlist_meta\` (\`title\`, \`color\`, \`amount\`) VALUES (${e.title}, ${e.color}, ${e.amount})`,
+          );
           const detail: LegacyPlaylistDetailRow[] = JSON.parse(
             playlistStorage.getString(LEGACY_PLAYLIST_ITEM_KEY_PREFIX + e.id) || "[]",
           );
@@ -96,17 +97,11 @@ export async function handlePlaylist() {
 
           // 插入歌单歌曲项
           detail.forEach(f => {
-            tx.insert(playlistDetail)
-              .values({
-                author: f.author,
-                bvid: f.bvid,
-                duration: f.duration,
-                episode: f.episode,
-                imgUrl: f.imgUrl,
-                title: f.title,
-                playlistId,
-              })
-              .run();
+            tx.run(sql`
+              INSERT INTO \`playlist_detail\`
+                (\`playlist_id\`, \`author\`, \`bvid\`, \`duration\`, \`episode\`, \`title\`, \`img_url\`)
+              VALUES (${playlistId}, ${f.author}, ${f.bvid}, ${f.duration}, ${f.episode}, ${f.title}, ${f.imgUrl})
+            `);
           });
         });
       });
@@ -157,22 +152,18 @@ export async function handlePlaylist() {
     if (version === 3) {
       log.info("正在执行 v3 -> v4 升级程序……");
 
-      await db.transaction(async tx => {
-        const result = await tx.select().from(playlistMeta).where(isNull(playlistMeta.imgUrl));
-        console.log(JSON.stringify(result, null, 4));
-        for (let i = 0; i < result.length; i++) {
-          const e = result[i];
+      db.transaction(tx => {
+        const result = tx.all<{ id: number; title: string }>(
+          sql`SELECT \`id\`, \`title\` FROM \`playlist_meta\` WHERE \`img_url\` IS NULL`,
+        );
+        for (const e of result) {
           log.info(`更新本地歌单「${e.title}」的图片`);
 
-          const firstItem = await tx.select().from(playlistDetail).where(eq(playlistDetail.playlistId, e.id));
-          if (firstItem[0]) {
-            await tx
-              .update(playlistMeta)
-              .set({
-                ...e,
-                imgUrl: firstItem[0].imgUrl,
-              })
-              .where(eq(playlistMeta.id, e.id));
+          const [firstItem] = tx.all<{ img_url: string }>(
+            sql`SELECT \`img_url\` FROM \`playlist_detail\` WHERE \`playlist_id\` = ${e.id} ORDER BY \`id\` LIMIT 1`,
+          );
+          if (firstItem) {
+            tx.run(sql`UPDATE \`playlist_meta\` SET \`img_url\` = ${firstItem.img_url} WHERE \`id\` = ${e.id}`);
           }
         }
       });

@@ -23,7 +23,7 @@ yarn-error.*
 
 .claude
 
-# Agent skills —— 由 skills CLI 生成的产物；真实来源在 agent-doc/skills/
+# 已移除的 skill 安装脚本留下的本地产物
 .agents/skills
 skills-lock.json
 

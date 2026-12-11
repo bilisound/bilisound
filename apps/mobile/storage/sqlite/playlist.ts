@@ -73,6 +73,8 @@ export async function getPlaylistDetail(playlistId: number) {
 
 /**
  * 删除歌单列表项
+ *
+ * 不更新冗余的 `playlist_meta.amount`，调用方随后要调用 `syncPlaylistAmount`。
  * @param id
  */
 export async function deletePlaylistDetail(id: number) {
@@ -85,6 +87,8 @@ export async function deletePlaylistDetail(id: number) {
 
 /**
  * 添加一首或多首曲目到已有的播放列表
+ *
+ * 不更新冗余的 `playlist_meta.amount`，调用方随后要调用 `syncPlaylistAmount`。
  * @param playlistId
  * @param playlist
  */
