@@ -25,7 +25,8 @@ import { useBottomSheetStore } from "~/store/bottom-sheet";
 import { convertToHTTPS } from "~/utils/string";
 import { router } from "expo-router";
 import { useWindowSize } from "~/hooks/useWindowSize";
-import { IS_ANDROID_RIPPLE_ENABLED } from "~/constants/platform";
+import { IS_ANDROID_RIPPLE_ENABLED, USE_NATIVE_TABS } from "~/constants/platform";
+import { MainNativeTabs } from "~/components/main-native-tabs";
 
 // react-native-web 会在 Pressable 状态里额外提供 hovered；RN 的类型里没有它。
 type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
@@ -296,6 +297,10 @@ function CurrentPlaying() {
 }
 
 export default function TabLayout() {
+  return USE_NATIVE_TABS ? <MainNativeTabs /> : <CustomTabLayout />;
+}
+
+function CustomTabLayout() {
   const edgeInsets = useSafeAreaInsets();
   const edgeInsetsTab = structuredClone(edgeInsets);
   const windowDimensions = useWindowSize();
