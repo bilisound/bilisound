@@ -1,6 +1,7 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
+import { PaneContext, type PaneInfo } from "../usePane";
 import { TabSafeAreaContext, useTabSafeAreaInsets } from "../useTabSafeAreaInsets";
 
 let mockUseNativeTabs = false;
@@ -16,7 +17,7 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => providerInsets,
 }));
 
-function readInsets(contextInsets: typeof providerInsets) {
+function readInsets(contextInsets: typeof providerInsets, pane: PaneInfo | null = null) {
   let result: ReturnType<typeof useTabSafeAreaInsets> | undefined;
   function Probe() {
     result = useTabSafeAreaInsets();
@@ -25,7 +26,9 @@ function readInsets(contextInsets: typeof providerInsets) {
   act(() => {
     TestRenderer.create(
       <TabSafeAreaContext.Provider value={contextInsets}>
-        <Probe />
+        <PaneContext.Provider value={pane}>
+          <Probe />
+        </PaneContext.Provider>
       </TabSafeAreaContext.Provider>,
     );
   });
@@ -43,5 +46,12 @@ describe("useTabSafeAreaInsets", () => {
   it("其它情况下返回 TabSafeAreaContext 的值", () => {
     mockUseNativeTabs = false;
     expect(readInsets(contextInsets)).toEqual(contextInsets);
+  });
+
+  it("分栏里只保留贴着内容区边缘那一侧的左右安全区", () => {
+    mockUseNativeTabs = false;
+    const insets = { top: 47, bottom: 21, left: 44, right: 85 };
+    const edges = { left: false, right: true };
+    expect(readInsets(insets, { width: 390, edges })).toEqual({ top: 47, bottom: 21, left: 0, right: 85 });
   });
 });

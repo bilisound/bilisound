@@ -27,7 +27,8 @@ import { Text } from "~/components/ui/text";
 import { getQueueOwnerPlaylistId, invalidateQueueOwnership, usePlaylistPlayer } from "~/features/playback";
 import { useConfirm } from "~/hooks/useConfirm";
 import { useTabSafeAreaInsets } from "~/hooks/useTabSafeAreaInsets";
-import { useWindowSize } from "~/hooks/useWindowSize";
+import { usePane, usePaneWidth } from "~/hooks/usePane";
+import { breakpoints } from "~/constants/styles";
 import {
   getPlaylistDetail,
   getPlaylistMeta,
@@ -161,7 +162,7 @@ export default function Page() {
     saveOrder.mutate({ playlistId, orderedIds: draft.tracks.map(track => track.id) });
   }
 
-  function discardReorder() {
+  function discardReorder(onDiscarded?: () => void) {
     if (saveOrder.isPending) return;
     if (modalVisible) {
       handleClose(false);
@@ -169,21 +170,34 @@ export default function Page() {
     }
     if (!orderChanged) {
       setReorderDraft(null);
+      onDiscarded?.();
       return;
     }
     showConfirmDialog({
       title: "放弃顺序修改？",
       description: "未保存的顺序修改将被丢弃。",
-      onConfirm: async () => setReorderDraft(null),
+      onConfirm: async () => {
+        setReorderDraft(null);
+        onDiscarded?.();
+      },
     });
   }
 
-  usePreventRemove(!!draft || (Platform.OS !== "ios" && editing), () => {
-    if (draft) discardReorder();
-    else exitEditMode();
+  usePreventRemove(!!draft || (Platform.OS !== "ios" && editing), ({ repeat }) => {
+    if (draft) {
+      // repeat 会先解除本次阻止，再重新 dispatch 被拦截的 action；取消确认则不调用它。
+      discardReorder(repeat);
+    } else {
+      exitEditMode();
+      repeat();
+    }
   });
 
-  const isDeleteButtonIcon = useWindowSize().width < 768;
+  // 分栏时这个页面在右栏里，按所在栏而不是窗口的宽度排版。
+  const pane = usePane();
+  const paneWidth = usePaneWidth();
+  const isDual = paneWidth >= breakpoints.sm;
+  const isDeleteButtonIcon = paneWidth < breakpoints.md;
 
   // 菜单管理
   const [showActionSheet, setShowActionSheet] = useState(false);
@@ -224,9 +238,9 @@ export default function Page() {
   );
 
   const images = playlistDetail ? extractAndProcessImgUrls(playlistDetail) : [];
-  const compactHeader = loaded && (
+  const compactHeader = loaded && !isDual && (
     <Header
-      className="flex sm:hidden px-4 pb-4"
+      className="px-4 pb-4"
       meta={meta}
       detail={playlistDetail}
       images={images}
@@ -238,8 +252,15 @@ export default function Page() {
   return (
     <Layout
       title={"查看详情"}
-      leftAccessories="BACK_BUTTON"
-      onBack={draft && isFocused ? discardReorder : undefined}
+      leftAccessories={
+        // 分栏时列表一直在左栏，不需要返回；排序中仍要留一个放弃修改的入口。
+        !pane ? (
+          "BACK_BUTTON"
+        ) : draft ? (
+          <LayoutButton iconName="fa6-solid:xmark" aria-label="放弃排序" onPress={() => discardReorder()} />
+        ) : undefined
+      }
+      onBack={draft && isFocused ? () => discardReorder() : undefined}
       rightAccessories={
         draft ? (
           <LayoutButton
@@ -265,6 +286,7 @@ export default function Page() {
       {/* 内容区 */}
       {loaded ? (
         <DualScrollView
+          showHeader={isDual}
           edgeInsets={{ left: 0, right: 0, top: 0, bottom: 0 }}
           header={
             <Header
@@ -362,7 +384,7 @@ export default function Page() {
                     aria-label={"删除"}
                   >
                     <ButtonMonIcon name={"fa6-solid:trash"} />
-                    <ButtonText className={"hidden sm:flex"}>删除</ButtonText>
+                    <ButtonText className={isDual ? "flex" : "hidden"}>删除</ButtonText>
                   </Button>
                 </ButtonOuter>
               )}
