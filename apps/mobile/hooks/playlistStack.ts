@@ -2,6 +2,14 @@ import { CommonActions, type NavigationState, type PartialState } from "expo-rou
 
 type AnyNavigationState = NavigationState | PartialState<NavigationState>;
 
+// 返回类动作在多选编辑中只退出编辑、留在当前详情页（沿用 develop 行为）；
+// 其它动作（双栏里点左栏歌单产生的 REPLACE / meta 顶层的 RESET）需继续原导航。
+const BACK_ACTIONS = new Set(["GO_BACK", "POP", "POP_TO_TOP"]);
+
+export function shouldRepeatPlaylistEditNavigation(action: { type: string }) {
+  return !BACK_ACTIONS.has(action.type);
+}
+
 function findPlaylistStack(state: AnyNavigationState): NavigationState | null {
   if (
     state.stale === false &&

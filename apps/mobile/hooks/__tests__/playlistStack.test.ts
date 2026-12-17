@@ -6,7 +6,7 @@ import {
   type StackNavigationState,
 } from "expo-router/react-navigation";
 
-import { createPlaylistDetailResetAction } from "../playlistStack";
+import { createPlaylistDetailResetAction, shouldRepeatPlaylistEditNavigation } from "../playlistStack";
 
 function createStack(routes: NavigationState["routes"]): StackNavigationState<ParamListBase> {
   return {
@@ -94,5 +94,15 @@ describe("createPlaylistDetailResetAction", () => {
   it("找不到歌单 Stack 时不产生 action", () => {
     const stack = createStack([{ key: "other:0", name: "other" }]);
     expect(createPlaylistDetailResetAction(createRoot(stack), 1)).toBeNull();
+  });
+});
+
+describe("shouldRepeatPlaylistEditNavigation", () => {
+  it.each(["GO_BACK", "POP", "POP_TO_TOP"])("%s 只退出编辑，不继续导航", type => {
+    expect(shouldRepeatPlaylistEditNavigation({ type })).toBe(false);
+  });
+
+  it.each(["REPLACE", "RESET", "NAVIGATE"])("%s 退出编辑后继续原导航", type => {
+    expect(shouldRepeatPlaylistEditNavigation({ type })).toBe(true);
   });
 });

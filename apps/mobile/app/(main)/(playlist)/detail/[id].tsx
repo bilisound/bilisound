@@ -26,6 +26,7 @@ import { TextField, TextFieldAction } from "~/components/ui-next";
 import { Text } from "~/components/ui/text";
 import { getQueueOwnerPlaylistId, invalidateQueueOwnership, usePlaylistPlayer } from "~/features/playback";
 import { useConfirm } from "~/hooks/useConfirm";
+import { shouldRepeatPlaylistEditNavigation } from "~/hooks/playlistStack";
 import { useTabSafeAreaInsets } from "~/hooks/useTabSafeAreaInsets";
 import { usePane, usePaneWidth } from "~/hooks/usePane";
 import { breakpoints } from "~/constants/styles";
@@ -183,13 +184,18 @@ export default function Page() {
     });
   }
 
-  usePreventRemove(!!draft || (Platform.OS !== "ios" && editing), ({ repeat }) => {
+  usePreventRemove(!!draft || (Platform.OS !== "ios" && editing), ({ data: { action }, repeat }) => {
     if (draft) {
       // repeat 会先解除本次阻止，再重新 dispatch 被拦截的 action；取消确认则不调用它。
       discardReorder(repeat);
-    } else {
+    } else if (shouldRepeatPlaylistEditNavigation(action)) {
       exitEditMode();
-      repeat();
+      // exitEditMode 要先提交，不能和 repeat() 触发的页面替换/卸载挤在同一次 Fabric 提交里，
+      // 否则 FlashList 单元格更新与 ScreenContentWrapper 重挂载冲突，会报 addViewAt / child already has a parent。
+      requestAnimationFrame(repeat);
+    } else {
+      // 返回类动作：只退出编辑留在详情，与 develop 行为一致。
+      exitEditMode();
     }
   });
 
