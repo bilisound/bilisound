@@ -19,12 +19,14 @@ export interface PlaylistItemProps {
   className?: string;
   style?: StyleProp<ViewStyle>;
   grid?: boolean;
+  /** 分栏布局里，这个歌单正开在详情栏 */
+  selected?: boolean;
 }
 
 /**
  * 歌单列表项
  */
-export function PlaylistItem({ item, onPress, onLongPress, className, style, grid }: PlaylistItemProps) {
+export function PlaylistItem({ item, onPress, onLongPress, className, style, grid, selected }: PlaylistItemProps) {
   let shell = (
     <>
       <View className="flex-row items-center gap-3">
@@ -95,8 +97,13 @@ export function PlaylistItem({ item, onPress, onLongPress, className, style, gri
 
   return (
     <Pressable
-      className={twMerge(grid ? "p-2 @md:p-3 flex-1" : "gap-1 px-5 py-3 flex-1", className)}
+      className={twMerge(
+        grid ? "p-2 @md:p-3 flex-1" : "gap-1 px-5 py-3 flex-1",
+        selected && (grid ? "bg-background-100 rounded-3xl" : "bg-background-100"),
+        className,
+      )}
       style={style}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress}
       onLongPress={onLongPress}
     >

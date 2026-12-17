@@ -12,7 +12,7 @@ import {
 import React from "react";
 import { TabSafeAreaContext } from "~/hooks/useTabSafeAreaInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { breakpoints } from "~/constants/styles";
+import { breakpoints, getSideTabListWidth } from "~/constants/styles";
 import { YuruChara } from "~/components/yuru-chara";
 import { useAppearanceConfig } from "~/features/config";
 import { toggle, useCurrentTrack, useIsPlaying, usePlaybackState } from "~/features/player";
@@ -308,7 +308,7 @@ function CustomTabLayout() {
   const { colorValue } = useRawThemeValues();
   const isSideTabList = windowDimensions.width >= breakpoints.sm;
   const isWide = windowDimensions.width >= breakpoints.xl;
-  const sideTabListWidth = isWide ? 256 : 64;
+  const sideTabListWidth = getSideTabListWidth(windowDimensions.width);
 
   if (!isSideTabList) {
     edgeInsetsTab.bottom = 0;
