@@ -16,3 +16,11 @@ export const breakpoints = {
   xl: 1280,
   "2xl": 1536,
 };
+
+/** 自绘标签栏在侧边时的宽度（不含左侧安全区）；窗口较窄、标签栏在底部时为 0。 */
+export function getSideTabListWidth(windowWidth: number) {
+  if (windowWidth >= breakpoints.xl) {
+    return 256;
+  }
+  return windowWidth >= breakpoints.sm ? 64 : 0;
+}

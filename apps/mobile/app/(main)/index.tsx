@@ -1,5 +1,6 @@
 import { Text } from "~/components/ui/text";
 import { useTabSafeAreaInsets } from "~/hooks/useTabSafeAreaInsets";
+import { USE_NATIVE_TABS } from "~/constants/platform";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Layout, LayoutButton } from "~/components/layout";
 import { useWindowSize } from "~/hooks/useWindowSize";
@@ -50,7 +51,7 @@ export default function MainScreen() {
 
   return (
     <Layout
-      edgeInsets={edgeInsets}
+      edgeInsets={USE_NATIVE_TABS ? { ...edgeInsets, bottom: 0 } : edgeInsets}
       rightAccessories={
         <>
           <LayoutButton
@@ -72,7 +73,10 @@ export default function MainScreen() {
       }
     >
       {/* 解决键盘不收回的问题 */}
-      <ScrollView className={"flex-1"}>
+      <ScrollView
+        className={"flex-1"}
+        contentContainerStyle={USE_NATIVE_TABS ? { paddingBottom: edgeInsets.bottom } : undefined}
+      >
         <View className={`${isNarrowWidth ? "pt-6 pb-8" : "pt-10 pb-12"} items-center`}>
           <Text
             className="text-3xl text-primary-500 dark:text-primary-400 h-12"

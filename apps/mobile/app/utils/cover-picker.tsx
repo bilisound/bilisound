@@ -81,7 +81,7 @@ export default function CoverPicker() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace(`/(main)/(playlist)/detail/${listId}`);
+      router.replace(`/(main)/(playlist)/detail/${listId}`, { withAnchor: true });
     }
   }
 

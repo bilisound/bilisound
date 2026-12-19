@@ -7,6 +7,7 @@ import log from "~/utils/logger";
 import { useDiagnosticsConfig, useDownloadConfig, useResourceConfig, useSettingsActions } from "~/features/config";
 import { Layout } from "~/components/layout";
 import { useTabSafeAreaInsets } from "~/hooks/useTabSafeAreaInsets";
+import { USE_NATIVE_TABS } from "~/constants/platform";
 import { FEATURE_DOWNLOAD_MANAGER } from "~/constants/feature";
 import { useDownloadList, type DownloadItem } from "~/features/cache";
 import { Text } from "~/components/ui/text";
@@ -83,6 +84,8 @@ export default function Page() {
   return (
     <Layout title="设置" edgeInsets={{ ...edgeInsets, bottom: 0 }}>
       <ScrollView
+        // NativeTabs 的标签栏悬浮在内容上方：底部留白放在滚动内容里，既能滚到玻璃下面，末项也不会被挡住
+        contentContainerStyle={USE_NATIVE_TABS ? { paddingBottom: edgeInsets.bottom } : undefined}
         style={[
           styles.scrollView,
           Platform.OS === "web" && {
