@@ -22,7 +22,7 @@ import { Button, ButtonOuter } from "~/components/ui/button";
 import { Icon } from "~/components/icon";
 import { PlayButtonIcon } from "./play-button-icon";
 
-export function PlayerControlButtons() {
+export function PlayerControlButtons({ wide = false }: { wide?: boolean }) {
   const { colorValue } = useRawThemeValues();
   const shouldShowPlay = useShouldShowPlayButton();
   const repeatModeRaw = useRepeatMode();
@@ -78,7 +78,11 @@ export function PlayerControlButtons() {
 
   return (
     <View
-      className={`flex-row justify-between items-center pt-2 pb-8 px-4 md:pb-0 ` + DEBUG_COLOR[1]}
+      className={
+        wide
+          ? "flex-row justify-between items-center mt-1 " + DEBUG_COLOR[1]
+          : `flex-row justify-between items-center pt-2 pb-8 px-4 md:pb-0 ` + DEBUG_COLOR[1]
+      }
       onLayout={e => setLayoutWidth(e.nativeEvent.layout.width)}
     >
       {/* 左侧按钮（循环模式） */}

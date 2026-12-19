@@ -1,12 +1,8 @@
-import React, { useContext } from "react";
+import React from "react";
 import { useShallow } from "zustand/shallow";
-import { InsidePageContext } from "~/components/main-bottom-sheet/utils";
 import { useCurrentTrack } from "~/features/player";
 import { useActionSheetStore } from "~/components/main-bottom-sheet/stores";
 import { usePlaybackSpeed } from "~/features/playback";
-import { useBottomSheetStore } from "~/store/bottom-sheet";
-import { router } from "expo-router";
-import { openAddPlaylistPage } from "~/features/playlist";
 import { View } from "react-native";
 import {
   Actionsheet,
@@ -22,118 +18,22 @@ import { Button, ButtonOuter, ButtonText } from "~/components/ui/button";
 import { Checkbox, CheckboxIcon, CheckboxIndicator, CheckboxLabel } from "~/components/ui/checkbox";
 import CheckIcon from "~/assets/icons/check.svg";
 import { SpeedControlPanel } from "./speed-control-panel";
-import { useDownloadMenuItem } from "~/hooks/useDownloadMenuItem";
-import { ActionMenu, ActionMenuItem } from "~/components/action-menu";
+import { usePlayerControlActions } from "./player-control-actions";
+import { ActionMenu } from "~/components/action-menu";
 import { Text } from "~/components/ui/text";
 
 export function PlayerControlMenu() {
-  const isInsidePage = useContext(InsidePageContext);
   const currentTrack = useCurrentTrack();
-  const { showActionSheet, showSpeedActionSheet, handleClose, handleSpeedClose, setShowSpeedActionSheet } =
-    useActionSheetStore(
-      useShallow(state => ({
-        showActionSheet: state.showActionSheet,
-        showSpeedActionSheet: state.showSpeedActionSheet,
-        handleClose: state.handleClose,
-        handleSpeedClose: state.handleSpeedClose,
-        setShowSpeedActionSheet: state.setShowSpeedActionSheet,
-      })),
-    );
+  const { showActionSheet, showSpeedActionSheet, handleClose, handleSpeedClose } = useActionSheetStore(
+    useShallow(state => ({
+      showActionSheet: state.showActionSheet,
+      showSpeedActionSheet: state.showSpeedActionSheet,
+      handleClose: state.handleClose,
+      handleSpeedClose: state.handleSpeedClose,
+    })),
+  );
   const { speedValue, retainPitch, applySpeed } = usePlaybackSpeed();
-
-  const menuItems: ActionMenuItem[] = [
-    {
-      show: true,
-      disabled: false,
-      icon: "fa6-solid:eye",
-      iconSize: 16,
-      text: "查看详情",
-      action: () => {
-        if (!currentTrack?.extendedData) {
-          return;
-        }
-        handleClose();
-        if (!isInsidePage) {
-          useBottomSheetStore.getState().close();
-        }
-        setTimeout(
-          () => {
-            router.navigate(`/video/${currentTrack.extendedData?.id}`);
-          },
-          isInsidePage ? 0 : 250,
-        );
-      },
-    },
-    {
-      show: true,
-      disabled: false,
-      icon: "fa6-solid:plus",
-      iconSize: 18,
-      text: "添加到歌单",
-      action: () => {
-        if (!currentTrack?.extendedData) {
-          return;
-        }
-        handleClose();
-        console.log(isInsidePage);
-        if (!isInsidePage) {
-          useBottomSheetStore.getState().close();
-        }
-        setTimeout(
-          () => {
-            openAddPlaylistPage({
-              name: currentTrack.title ?? "",
-              description: "",
-              playlistDetail: [
-                {
-                  author: currentTrack.artist ?? "",
-                  bvid: currentTrack.extendedData?.id ?? "",
-                  duration: currentTrack.duration ?? 0,
-                  episode: currentTrack.extendedData?.episode ?? 1,
-                  title: currentTrack.title ?? "",
-                  imgUrl: currentTrack.extendedData?.artworkUrl ?? "",
-                },
-              ],
-              cover: currentTrack.artworkUri ?? "",
-            });
-          },
-          isInsidePage ? 0 : 250,
-        );
-      },
-    },
-    ...useDownloadMenuItem(currentTrack, () => handleClose()),
-    {
-      show: true,
-      disabled: false,
-      icon: "material-symbols:speed-rounded",
-      iconSize: 20,
-      text: "调节播放速度",
-      action: () => {
-        handleClose();
-        setShowSpeedActionSheet(true);
-      },
-    },
-    {
-      show: process.env.NODE_ENV === "development",
-      disabled: false,
-      icon: "fa6-solid:bug",
-      iconSize: 18,
-      text: "打印 currentTrack 到控制台",
-      action: () => {
-        console.log(JSON.stringify(currentTrack, null, 4));
-      },
-    },
-    {
-      show: true,
-      disabled: false,
-      icon: "fa6-solid:xmark",
-      iconSize: 20,
-      text: "取消",
-      action: () => {
-        handleClose();
-      },
-    },
-  ];
+  const { menuItems } = usePlayerControlActions();
 
   return (
     <>
