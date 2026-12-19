@@ -9,6 +9,16 @@ import { useQueueEditorStore } from "./stores";
 export const InsidePageContext = createContext(false);
 
 /**
+ * 只在组件卸载时执行清理函数。仅用于挂载/卸载的生命周期清理（例如重置全局编辑状态），
+ * 不要用它同步 props 或派生状态。调用方应传入只依赖稳定值的清理函数。
+ */
+export function useUnmountCleanup(cleanup: () => void) {
+  // cleanup 只会在卸载时调用；故意只在挂载时注册一次，不随重渲染重新执行。
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => cleanup, []);
+}
+
+/**
  * 收起播放器：底部面板中关闭面板，独立页面（`/current`）中返回上一页。
  */
 export function useCollapsePlayer() {

@@ -7,7 +7,7 @@ import { DEBUG_COLOR } from "~/components/main-bottom-sheet/constants";
 import { Text } from "~/components/ui/text";
 import React from "react";
 
-export function PlayerProgressTimer() {
+export function PlayerProgressTimer({ wide = false }: { wide?: boolean }) {
   // 播放状态
   const activeTrack = useCurrentTrack();
   const { position } = useProgressSecond();
@@ -20,7 +20,7 @@ export function PlayerProgressTimer() {
   }
 
   return (
-    <View className={"flex-row justify-between px-8 " + DEBUG_COLOR[1]}>
+    <View className={(wide ? "flex-row justify-between " : "flex-row justify-between px-8 ") + DEBUG_COLOR[1]}>
       <Text
         className={"text-sm text-typography-500 tabular-nums"}
         style={{

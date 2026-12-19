@@ -1,5 +1,5 @@
 import React, { useContext, useMemo, useState } from "react";
-import { InsidePageContext, useCollapsePlayer } from "~/components/main-bottom-sheet/utils";
+import { InsidePageContext, useCollapsePlayer, useUnmountCleanup } from "~/components/main-bottom-sheet/utils";
 import { useQueueEditorStore } from "~/components/main-bottom-sheet/stores";
 import { jump, toggle, usePlaybackOrder, useQueue, type TrackData } from "~/features/player";
 import { moveQueueTrack, QueueChangedError, removeQueueTrack } from "~/features/playback";
@@ -46,13 +46,14 @@ function hasSameTracks(left: QueueEntry[], right: QueueEntry[]) {
   return left.length === right.length && left.every((entry, index) => entry.track.id === right[index].track.id);
 }
 
-export function PlayerQueueList() {
+export function PlayerQueueList({ wide = false }: { wide?: boolean }) {
   const isInsidePage = useContext(InsidePageContext);
   const queue = useQueue();
   const playbackOrder = usePlaybackOrder();
   const renderScrollComponent = useBottomSheetScrollableCreator();
   const editing = useQueueEditorStore(state => state.editing);
   const setEditing = useQueueEditorStore(state => state.setEditing);
+  useUnmountCleanup(() => setEditing(false));
   const collapsePlayer = useCollapsePlayer();
   const [pendingEdit, setPendingEdit] = useState<PendingEdit | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -121,8 +122,21 @@ export function PlayerQueueList() {
 
   return (
     <View className={"pb-2 md:py-0 flex-1"}>
-      <View className="flex-row items-center justify-between ps-4 pe-2.5 h-14">
-        <Text className="text-sm text-typography-500">{`共 ${entries.length} 首`}</Text>
+      <View
+        className={
+          wide
+            ? "flex-row items-center justify-between ps-4 pe-2.5 h-16"
+            : "flex-row items-center justify-between ps-4 pe-2.5 h-14"
+        }
+      >
+        {wide ? (
+          <View className="flex-row items-baseline gap-3">
+            <Text className="text-base font-bold text-typography-700">播放队列</Text>
+            <Text className="text-sm text-typography-500">{`共 ${entries.length} 首`}</Text>
+          </View>
+        ) : (
+          <Text className="text-sm text-typography-500">{`共 ${entries.length} 首`}</Text>
+        )}
         <LayoutButton
           iconName={editing ? "fa6-solid:check" : "fa6-solid:pen"}
           iconSize={18}
